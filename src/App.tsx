@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { IconCalendar, IconCheck, IconGift, IconHome, IconList, IconLogout, IconSliders, IconTicket } from './components/Icons'
+import { IconCalendar, IconGift, IconHome, IconList, IconLogout, IconSliders, IconTicket } from './components/Icons'
 import { useStore } from './lib/store'
 import Login from './screens/Login'
 import Today from './screens/Today'
@@ -35,7 +35,7 @@ export default function App() {
           { id: 'coupon', label: '쿠폰함', icon: <IconTicket />, screen: <Coupons /> },
         ]
       : [
-          { id: 'home', label: '승인', icon: <IconCheck />, screen: <AdminApprove />, badge: pendingReq + pendingCoupon },
+          { id: 'home', label: '홈', icon: <IconHome />, screen: <AdminApprove onGo={setTab} />, badge: pendingReq + pendingCoupon },
           { id: 'cal', label: '캘린더', icon: <IconCalendar />, screen: <Calendar /> },
           { id: 'shop', label: '상점 설정', icon: <IconSliders />, screen: <AdminShop /> },
           { id: 'points', label: '포인트', icon: <IconList />, screen: <AdminPoints /> },

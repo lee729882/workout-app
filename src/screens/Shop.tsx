@@ -21,7 +21,7 @@ const previewReward = () => {
 }
 
 export default function Shop({ onGoCoupons }: { onGoCoupons?: () => void }) {
-  const { balance, pity, openBox, rewards } = useStore()
+  const { balance, pity, openBox, shopRewards: rewards } = useStore()
   const [phase, setPhase] = useState<Phase | null>(() => (previewReward() ? 'result' : null))
   const [result, setResult] = useState<Reward | null>(previewReward)
 

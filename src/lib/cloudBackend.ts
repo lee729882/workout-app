@@ -8,7 +8,7 @@ import { EMPTY, type Backend, type Coupon, type CouponStatus, type Data, type Le
 interface ReqRow { id: string; date: string; memo: string; photo_path: string | null; status: ReqStatus; comment: string | null; created_at: string }
 interface CouponRow { id: string; reward_id: string; status: CouponStatus; want_date: string | null; at: string }
 interface CheckRow { date: string; items: number[] }
-interface RewardRow { id: string; name: string; description: string; grade: Grade; weight: number; stub: string; refund: number | null }
+interface RewardRow { id: string; name: string; description: string; grade: Grade; weight: number; stub: string; refund: number | null; active?: boolean }
 
 const rowToReward = (row: RewardRow): Reward => ({
   id: row.id,
@@ -18,6 +18,7 @@ const rowToReward = (row: RewardRow): Reward => ({
   weight: Number(row.weight),
   stub: row.stub,
   refund: row.refund ?? undefined,
+  active: row.active ?? true,
 })
 
 function fail(e: unknown): never {
@@ -53,7 +54,8 @@ export function useCloudBackend(): Backend {
       sb.from('coupons').select('*').order('at'),
       sb.from('settings').select('value').eq('key', 'pity_count').maybeSingle(),
       sb.from('day_checks').select('*'),
-      sb.from('rewards').select('*').eq('active', true).order('weight', { ascending: false }),
+      // 뺀 상품도 불러와야 예전에 받은 쿠폰 이름이 보여요 (상점에는 active 만)
+      sb.from('rewards').select('*').order('weight', { ascending: false }),
       sb.from('workout_moves').select('from_date, to_date'),
     ])
     // workout_moves 는 update-v5.sql 전에는 없어서, 없으면 빈 목록으로 넘어가요
@@ -214,6 +216,31 @@ export function useCloudBackend(): Backend {
 
     deleteCoupon: async (id) => {
       await rpc('delete_coupon', { coupon_id: id })
+    },
+
+    saveReward: async (r) => {
+      const { error } = await sb.from('rewards').upsert({
+        id: r.id || `r${crypto.randomUUID().slice(0, 8)}`,
+        name: r.name,
+        description: r.desc,
+        grade: r.grade,
+        weight: r.weight,
+        stub: r.stub,
+        refund: r.refund ?? null,
+        active: true,
+      })
+      if (error) fail(error)
+      await reload()
+    },
+
+    removeReward: async (id) => {
+      const { error } = await sb.from('rewards').update({ active: false }).eq('id', id)
+      if (error) fail(error)
+      await reload()
+    },
+
+    giftCoupon: async (rewardId) => {
+      await rpc('gift_coupon', { rid: rewardId })
     },
 
     saveWeights: async (weights) => {

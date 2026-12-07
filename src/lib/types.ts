@@ -71,6 +71,12 @@ export interface Backend extends Data {
   cancelCouponRequest: (id: string) => Promise<void>
   /** 관리자: 쿠폰 삭제 */
   deleteCoupon: (id: string) => Promise<void>
+  /** 관리자: 상품 추가/수정 (id 가 없으면 새로 만들어요) */
+  saveReward: (reward: Reward) => Promise<void>
+  /** 관리자: 상품을 상점에서 빼기 (이미 받은 쿠폰은 남아요) */
+  removeReward: (id: string) => Promise<void>
+  /** 관리자: 박스 없이 쿠폰 선물 */
+  giftCoupon: (rewardId: string) => Promise<void>
   /** 관리자: 보상별 가중치 저장 */
   saveWeights: (weights: Record<string, number>) => Promise<void>
 }

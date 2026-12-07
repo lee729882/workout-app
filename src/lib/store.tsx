@@ -1,6 +1,6 @@
 // 앱 데이터 저장소. .env 에 Supabase 정보가 있으면 클라우드, 없으면 이 기기에만 저장해요.
 import { createContext, useContext, useMemo, type ReactNode } from 'react'
-import { REWARD_BY_ID } from '../data/rewards'
+import { REWARD_BY_ID, isActive } from '../data/rewards'
 import { useCloudBackend } from './cloudBackend'
 import { useLocalBackend } from './localBackend'
 import { CLOUD } from './supabase'
@@ -17,9 +17,12 @@ function useStoreValue() {
   const b = useBackend()
   const balance = useMemo(() => b.ledger.reduce((s, e) => s + e.amount, 0), [b.ledger])
   const schedule = useMemo(() => buildSchedule(b.moves), [b.moves])
+  /** 상점에 나오는 상품 (뺀 상품 제외) */
+  const shopRewards = useMemo(() => b.rewards.filter(isActive), [b.rewards])
   return {
     ...b,
     ...schedule,
+    shopRewards,
     balance,
     requestFor: (date: string) => [...b.requests].reverse().find((r) => r.date === date),
     rewardOf: (c: Coupon) => b.rewards.find((r) => r.id === c.rewardId) ?? REWARD_BY_ID[c.rewardId],

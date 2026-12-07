@@ -1,12 +1,15 @@
 // 하루치 운동 카드 + 완료 요청. 오늘 화면과 캘린더에서 같이 써요.
 import { useRef, useState } from 'react'
 import { KIND_LABEL, SHIFT_COLOR, isWorkout, type DayPlan } from '../data/plan'
+import { EXTRA_POINTS, POINTS_PER_WORKOUT } from '../data/rewards'
 import { movesFor, repsOf, videoUrl } from '../data/routines'
+import { isSetDone, setKey, setsDone } from '../lib/checks'
 import { shortLabel } from '../lib/date'
 import { weekDays } from '../lib/schedule'
 import { shrinkPhoto, useStore } from '../lib/store'
 import { IconCamera, IconCheck, IconClose, IconPlay } from './Icons'
 import MoveSheet from './MoveSheet'
+import WorkoutMode from './WorkoutMode'
 
 export function DayCard({ plan }: { plan: DayPlan }) {
   const { checks, toggleCheck, moveWorkout } = useStore()
@@ -48,22 +51,36 @@ export function DayCard({ plan }: { plan: DayPlan }) {
         <span className="hand" style={{ fontSize: 24 }}>
           {plan.kind === 'upper' || plan.kind === 'upperWalk' ? '상체 (팔뚝 집중)' : KIND_LABEL[plan.kind]}
         </span>
-        {moves.length > 0 && <span className="muted small">{reps}회 × 3세트</span>}
+        {moves.length > 0 && <span className="muted small">{reps}회 × 3세트 · 세트를 눌러 채워요</span>}
       </div>
 
       {moves.map((m, i) => {
-        const done = checked.includes(i)
+        const done = [0, 1, 2].every((s) => isSetDone(checked, i, s))
         return (
           <div key={m.name}>
             <div className="move">
-              <button className="check" aria-pressed={done} aria-label={`${m.name} 완료 체크`} onClick={() => toggleCheck(plan.date, i)}>
-                {done && <IconCheck size={16} strokeWidth={3} />}
-              </button>
               <button className={`move-name${done ? ' done' : ''}`} onClick={() => setOpen(open === i ? null : i)} aria-expanded={open === i}>
                 {m.name}
                 {m.bothSides && <span className="muted small"> (양쪽)</span>}
+                <span className="wt" style={{ marginLeft: 6 }}>{m.weight}</span>
               </button>
-              <span className="wt">{m.weight}</span>
+              <span className="row" style={{ gap: 5 }}>
+                {[0, 1, 2].map((s) => {
+                  const on = isSetDone(checked, i, s)
+                  return (
+                    <button
+                      key={s}
+                      className="set-dot"
+                      aria-pressed={on}
+                      aria-label={`${m.name} ${s + 1}세트`}
+                      disabled={checked.includes(i)}
+                      onClick={() => toggleCheck(plan.date, setKey(i, s))}
+                    >
+                      {on && <IconCheck size={13} strokeWidth={3.2} />}
+                    </button>
+                  )
+                })}
+              </span>
             </div>
             {open === i && (
               <div className="small" style={{ background: 'var(--paper)', borderRadius: 10, padding: '10px 12px', margin: '0 0 8px', lineHeight: 1.5 }}>
@@ -78,6 +95,15 @@ export function DayCard({ plan }: { plan: DayPlan }) {
           </div>
         )
       })}
+
+      {moves.length > 0 && (
+        <div className="row" style={{ marginTop: 10, gap: 8 }}>
+          <div style={{ flex: 1, height: 8, borderRadius: 99, background: 'var(--paper-2)', overflow: 'hidden' }}>
+            <div style={{ width: `${(setsDone(checked, moves.length) / (moves.length * 3)) * 100}%`, height: '100%', background: 'var(--brown)', transition: 'width .2s' }} />
+          </div>
+          <span className="muted" style={{ fontSize: 12 }}>{setsDone(checked, moves.length)}/{moves.length * 3}세트</span>
+        </div>
+      )}
 
       {plan.cardio && (
         <div style={{ marginTop: moves.length ? 10 : 6, display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -107,16 +133,16 @@ export function RequestBar({ plan, today }: { plan: DayPlan; today: string }) {
   const { requestFor, whyNot } = useStore()
   const [sheet, setSheet] = useState(false)
   const [moving, setMoving] = useState(false)
+  const [working, setWorking] = useState(false)
   const req = requestFor(plan.date)
-
-  if (!isWorkout(plan.kind)) return null
+  const extra = !isWorkout(plan.kind)
 
   if (req?.status === 'approved') {
     return (
       <div className="card row" style={{ gap: 14 }}>
         <span className="stamp" style={{ width: 54, height: 54, fontSize: 18 }}>완료</span>
         <div>
-          <div style={{ fontWeight: 700 }}>승인 완료! +10P</div>
+          <div style={{ fontWeight: 700 }}>{extra ? `추가 운동 승인! +${EXTRA_POINTS}P` : `승인 완료! +${POINTS_PER_WORKOUT}P`}</div>
           {req.comment && <div className="hand" style={{ fontSize: 19 }}>관리자: {req.comment}</div>}
         </div>
       </div>
@@ -124,6 +150,24 @@ export function RequestBar({ plan, today }: { plan: DayPlan; today: string }) {
   }
   if (req?.status === 'pending') {
     return <div className="note" style={{ textAlign: 'center' }}>관리자 확인을 기다리는 중이에요</div>
+  }
+
+  // 운동이 없는 날: 따로 운동했으면 추가 운동으로 요청 (+30P)
+  if (extra) {
+    if (plan.date > today) return null
+    return (
+      <>
+        {req?.status === 'rejected' && (
+          <div className="note" style={{ background: '#fde2dc' }}>
+            추가 운동이 반려됐어요 {req.comment && <>— {req.comment}</>}
+          </div>
+        )}
+        <button className="btn ghost" style={{ minHeight: 50, fontSize: 15 }} onClick={() => setSheet(true)}>
+          ➕ 쉬는 날이지만 운동했어요 (+{EXTRA_POINTS}P)
+        </button>
+        {sheet && <RequestSheet plan={plan} extra onClose={() => setSheet(false)} />}
+      </>
+    )
   }
 
   // 같은 주에 옮길 수 있는 날이 하나라도 있을 때만 버튼을 보여줘요
@@ -139,7 +183,14 @@ export function RequestBar({ plan, today }: { plan: DayPlan; today: string }) {
       {plan.date > today ? (
         <p className="muted small" style={{ textAlign: 'center', margin: 0 }}>그날이 되면 완료 요청을 보낼 수 있어요</p>
       ) : (
-        <button className="btn" onClick={() => setSheet(true)}>다 했어요! 확인 요청</button>
+        <>
+          {movesFor(plan).length > 0 && (
+            <button className="btn" style={{ background: 'var(--stamp)' }} onClick={() => setWorking(true)}>
+              ▶ 운동 시작 (휴식 타이머)
+            </button>
+          )}
+          <button className={movesFor(plan).length > 0 ? 'btn ghost' : 'btn'} onClick={() => setSheet(true)}>다 했어요! 확인 요청</button>
+        </>
       )}
       {canMove && (
         <button className="btn ghost" style={{ minHeight: 46, fontSize: 15 }} onClick={() => setMoving(true)}>
@@ -148,11 +199,21 @@ export function RequestBar({ plan, today }: { plan: DayPlan; today: string }) {
       )}
       {sheet && <RequestSheet plan={plan} onClose={() => setSheet(false)} />}
       {moving && <MoveSheet plan={plan} today={today} onClose={() => setMoving(false)} />}
+      {working && (
+        <WorkoutMode
+          plan={plan}
+          onClose={() => setWorking(false)}
+          onFinish={() => {
+            setWorking(false)
+            setSheet(true)
+          }}
+        />
+      )}
     </>
   )
 }
 
-function RequestSheet({ plan, onClose }: { plan: DayPlan; onClose: () => void }) {
+function RequestSheet({ plan, extra = false, onClose }: { plan: DayPlan; extra?: boolean; onClose: () => void }) {
   const { submitRequest } = useStore()
   const [memo, setMemo] = useState('')
   const [photo, setPhoto] = useState<string>()
@@ -163,7 +224,7 @@ function RequestSheet({ plan, onClose }: { plan: DayPlan; onClose: () => void })
     <div className="sheet-bg" onClick={onClose}>
       <div className="sheet" role="dialog" aria-modal="true" aria-label="완료 요청 보내기" onClick={(e) => e.stopPropagation()}>
         <div className="between">
-          <h2 className="hand" style={{ fontSize: 28, margin: 0 }}>완료 요청 보내기</h2>
+          <h2 className="hand" style={{ fontSize: 28, margin: 0 }}>{extra ? `추가 운동 요청 (+${EXTRA_POINTS}P)` : '완료 요청 보내기'}</h2>
           <button aria-label="닫기" onClick={onClose} style={{ background: 'none', border: 0, padding: 8 }}><IconClose /></button>
         </div>
         <button
@@ -182,13 +243,32 @@ function RequestSheet({ plan, onClose }: { plan: DayPlan; onClose: () => void })
             if (f) setPhoto(await shrinkPhoto(f))
           }}
         />
+        {extra && (
+          <div className="row" style={{ flexWrap: 'wrap', gap: 6 }}>
+            {['🥾 등산', '🏊 수영', '🚶 걷기 1시간', '🚴 자전거', '🧘 요가', '🏃 러닝'].map((c) => (
+              <button
+                key={c}
+                className="chip"
+                aria-pressed={memo === c}
+                onClick={() => setMemo(c)}
+                style={{ border: 0, padding: '8px 12px', fontSize: 14, background: memo === c ? 'var(--butter)' : '#fff' }}
+              >
+                {c}
+              </button>
+            ))}
+          </div>
+        )}
         <label className="field">
-          한마디 (선택)
-          <textarea value={memo} onChange={(e) => setMemo(e.target.value)} placeholder="팔이 덜덜 떨려요 ㅠ 그래도 다 했다!" />
+          {extra ? '어떤 운동을 했나요? (필수, 위에서 고르거나 직접 써요)' : '한마디 (선택)'}
+          <textarea
+            value={memo}
+            onChange={(e) => setMemo(e.target.value)}
+            placeholder={extra ? '예: 친구랑 등산 1시간, 수영 30분' : '팔이 덜덜 떨려요 ㅠ 그래도 다 했다!'}
+          />
         </label>
         <button
           className="btn"
-          disabled={sending}
+          disabled={sending || (extra && !memo.trim())}
           onClick={async () => {
             setSending(true)
             try {

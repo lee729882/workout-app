@@ -3,6 +3,7 @@ import { KIND_SHORT, SHIFT_COLOR, isWorkout } from '../data/plan'
 import { fromKey, longLabel, toKey, todayKey } from '../lib/date'
 import { useStore } from '../lib/store'
 import { DayCard, DayHeaderChips, RequestBar } from '../components/DayDetail'
+import { RecapSheet } from '../components/Recap'
 
 const MONTHS = [
   { y: 2026, m: 11 },
@@ -14,6 +15,7 @@ export default function Calendar() {
   const today = todayKey()
   const [mi, setMi] = useState(() => (today.startsWith('2026-11') ? 0 : 1))
   const [sel, setSel] = useState<string | null>(null)
+  const [recap, setRecap] = useState(false)
   const { y, m } = MONTHS[mi]
 
   const cells = useMemo(() => {
@@ -49,6 +51,7 @@ export default function Calendar() {
         <div className="muted small" style={{ textAlign: 'right' }}>
           완료 도장
           <div><span className="hand" style={{ fontSize: 30, color: 'var(--stamp)' }}>{stamped}</span> / {monthPlans.length}</div>
+          <button className="btn sm ghost" style={{ minHeight: 30, fontSize: 12, marginTop: 2 }} onClick={() => setRecap(true)}>📒 결산</button>
         </div>
       </div>
 
@@ -105,6 +108,7 @@ export default function Calendar() {
           </div>
         </div>
       )}
+      {recap && <RecapSheet month={`${y}-${String(m).padStart(2, '0')}`} onClose={() => setRecap(false)} />}
     </main>
   )
 }

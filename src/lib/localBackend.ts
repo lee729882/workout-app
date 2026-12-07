@@ -1,6 +1,6 @@
 // 임시 모드: 이 기기의 localStorage 에만 저장해요. (.env 가 없을 때)
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { BOX_PRICE, POINTS_PER_WORKOUT, WEEKLY_BONUS, WEEKLY_GOAL, roll } from '../data/rewards'
+import { BOX_PRICE, EXTRA_POINTS, POINTS_PER_WORKOUT, WEEKLY_BONUS, WEEKLY_GOAL, roll } from '../data/rewards'
 import { shortLabel, todayKey, weekStart } from './date'
 import { buildSchedule } from './schedule'
 import { EMPTY, PIN_LENGTH, type Backend, type Data, type ReqStatus, type Role } from './types'
@@ -32,9 +32,8 @@ function save(key: string, value: unknown) {
 export function useLocalBackend(): Backend {
   const [data, setData] = useState<Data>(() => {
     const saved = load<Partial<Data>>(DATA_KEY, {})
-    // 예전에 저장된 보상 목록은 쓰지 않고 가중치만 이어받아요
-    const w = Object.fromEntries((saved.rewards ?? []).map((r) => [r.id, r.weight]))
-    return { ...EMPTY, ...saved, rewards: EMPTY.rewards.map((r) => ({ ...r, weight: w[r.id] ?? r.weight })) }
+    // 관리자가 고친 상품 목록이 있으면 그대로, 없으면 기본 구성
+    return { ...EMPTY, ...saved, rewards: saved.rewards?.length ? saved.rewards : EMPTY.rewards }
   })
   const [role, setRole] = useState<Role | null>(() => load<Role | null>(ROLE_KEY, null))
 
@@ -75,10 +74,19 @@ export function useLocalBackend(): Backend {
           r.id === id ? { ...r, status: (approve ? 'approved' : 'rejected') as ReqStatus, comment: comment || undefined } : r,
         )
         if (!approve) return { ...d, requests }
-        const ledger = [...d.ledger, { id: uid(), amount: POINTS_PER_WORKOUT, reason: `운동 완료 ${shortLabel(req.date)}`, at: now() }]
-        const wk = weekStart(req.date)
-        const days = new Set(requests.filter((r) => r.status === 'approved' && weekStart(r.date) === wk).map((r) => r.date))
-        if (days.size === WEEKLY_GOAL) ledger.push({ id: uid(), amount: WEEKLY_BONUS, reason: `주 ${WEEKLY_GOAL}회 달성 보너스`, at: now() })
+        const { hasWorkout } = buildSchedule(d.moves)
+        const extra = !hasWorkout(req.date)
+        const ledger = [
+          ...d.ledger,
+          extra
+            ? { id: uid(), amount: EXTRA_POINTS, reason: `추가 운동 ${shortLabel(req.date)}`, at: now() }
+            : { id: uid(), amount: POINTS_PER_WORKOUT, reason: `운동 완료 ${shortLabel(req.date)}`, at: now() },
+        ]
+        if (!extra) {
+          const wk = weekStart(req.date)
+          const days = new Set(requests.filter((r) => r.status === 'approved' && weekStart(r.date) === wk && hasWorkout(r.date)).map((r) => r.date))
+          if (days.size === WEEKLY_GOAL) ledger.push({ id: uid(), amount: WEEKLY_BONUS, reason: `주 ${WEEKLY_GOAL}회 달성 보너스`, at: now() })
+        }
         return { ...d, requests, ledger }
       }),
 
@@ -129,6 +137,20 @@ export function useLocalBackend(): Backend {
       setData((d) => ({ ...d, coupons: d.coupons.map((c) => (c.id === id && c.status === 'requested' ? { ...c, status: 'owned', wantDate: undefined } : c)) })),
 
     deleteCoupon: async (id) => setData((d) => ({ ...d, coupons: d.coupons.filter((c) => c.id !== id) })),
+
+    saveReward: async (reward) =>
+      setData((d) => {
+        const id = reward.id || `r${uid()}`
+        const next = { ...reward, id, active: true }
+        const exists = d.rewards.some((r) => r.id === id)
+        return { ...d, rewards: exists ? d.rewards.map((r) => (r.id === id ? next : r)) : [...d.rewards, next] }
+      }),
+
+    removeReward: async (id) =>
+      setData((d) => ({ ...d, rewards: d.rewards.map((r) => (r.id === id ? { ...r, active: false } : r)) })),
+
+    giftCoupon: async (rewardId) =>
+      setData((d) => ({ ...d, coupons: [...d.coupons, { id: uid(), rewardId, status: 'owned', at: now() }] })),
 
     saveWeights: async (weights) =>
       setData((d) => ({ ...d, rewards: d.rewards.map((r) => ({ ...r, weight: weights[r.id] ?? r.weight })) })),

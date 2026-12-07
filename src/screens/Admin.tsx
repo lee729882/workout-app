@@ -3,19 +3,23 @@ import { God, Pig } from '../components/Avatars'
 import InstallBanner from '../components/InstallBanner'
 import PushCard from '../components/PushCard'
 import { KIND_LABEL } from '../data/plan'
-import { repsOf } from '../data/routines'
-import { shortLabel, timeLabel, toKey } from '../lib/date'
-import { useStore, type WorkoutRequest } from '../lib/store'
+import { movesFor, repsOf } from '../data/routines'
+import { setsDone } from '../lib/checks'
+import { fromKey, longLabel, shortLabel, timeLabel, toKey, todayKey, weekStart } from '../lib/date'
+import { useStore, type CouponStatus, type WorkoutRequest } from '../lib/store'
 import { Ticket } from './Coupons'
+import { eul } from '../lib/text'
 import { IconTrash } from '../components/Icons'
-import { GRADE_COLOR, GRADE_LABEL, percent, type Grade } from '../data/rewards'
+import { EXTRA_POINTS, GRADE_COLOR, GRADE_LABEL, POINTS_PER_WORKOUT, WEEKLY_GOAL, percent, type Grade, type Reward } from '../data/rewards'
 
-/** 관리자: 상점 확률 조정 */
+/** 관리자: 상품 추가/수정/빼기 + 확률 조정 */
 export function AdminShop() {
-  const { rewards, saveWeights, mode } = useStore()
+  const { shopRewards: rewards, saveWeights, mode } = useStore()
   const [draft, setDraft] = useState<Record<string, number>>(() => Object.fromEntries(rewards.map((r) => [r.id, r.weight])))
   const [busy, setBusy] = useState(false)
   const [saved, setSaved] = useState(false)
+  const [editing, setEditing] = useState<Reward | 'new' | null>(null)
+  const [newGrade, setNewGrade] = useState<Grade>('common')
 
   const preview = rewards.map((r) => ({ ...r, weight: draft[r.id] ?? r.weight }))
   const changed = rewards.some((r) => (draft[r.id] ?? r.weight) !== r.weight)
@@ -28,17 +32,35 @@ export function AdminShop() {
     <main className="screen">
       <h1 className="title">상점 설정</h1>
       <p className="muted small" style={{ margin: '-6px 0 0', lineHeight: 1.5 }}>
-        숫자끼리의 <b>비율</b>로 뽑아요. 합이 100일 필요는 없고, 오른쪽이 실제 확률이에요. 0으로 하면 안 나와요.
+        상품 이름을 누르면 고치거나 뺄 수 있어요. 숫자끼리의 <b>비율</b>로 뽑고, 오른쪽이 실제 확률이에요.
       </p>
 
       {(['legend', 'rare', 'common'] as Grade[]).map((g) => (
         <div key={g} className="card" style={{ padding: '10px 16px' }}>
-          <span className="chip solid" style={{ background: GRADE_COLOR[g] }}>{GRADE_LABEL[g]}</span>
+          <div className="between">
+            <span className="chip solid" style={{ background: GRADE_COLOR[g] }}>{GRADE_LABEL[g]}</span>
+            <button
+              className="btn sm ghost"
+              style={{ minHeight: 32 }}
+              onClick={() => {
+                setNewGrade(g)
+                setEditing('new')
+              }}
+            >
+              ＋ 상품 추가
+            </button>
+          </div>
+          {preview.filter((r) => r.grade === g).length === 0 && <div className="muted small" style={{ padding: '10px 0 2px' }}>상품이 없어요</div>}
           {preview
             .filter((r) => r.grade === g)
             .map((r) => (
               <div key={r.id} className="row" style={{ padding: '10px 0 2px', gap: 8 }}>
-                <span style={{ flex: 1, fontSize: 14 }}>{r.refund ? `꽝 (${r.refund}P 환급)` : r.name}</span>
+                <button
+                  onClick={() => setEditing(rewards.find((x) => x.id === r.id) ?? null)}
+                  style={{ flex: 1, minWidth: 0, fontSize: 14, textAlign: 'left', background: 'none', border: 0, padding: 0, textDecoration: 'underline dotted', textUnderlineOffset: 3 }}
+                >
+                  {r.refund ? `꽝 (${r.refund}P 환급)` : r.name}
+                </button>
                 <button className="btn sm ghost" aria-label={`${r.name} 줄이기`} style={{ padding: '0 10px' }} onClick={() => set(r.id, r.weight - 1)}>−</button>
                 <input
                   type="number"
@@ -75,14 +97,215 @@ export function AdminShop() {
       <p className="muted" style={{ fontSize: 12, margin: 0 }}>
         저장하면 운동러 상점에 바로 반영돼요.{mode === 'local' ? ' (임시 모드: 이 기기에만 저장)' : ''}
       </p>
+
+      <CouponManager />
+      {editing && (
+        <RewardSheet
+          reward={editing === 'new' ? { id: '', name: '', desc: '', grade: newGrade, weight: 10, stub: '' } : editing}
+          onClose={() => {
+            // 창에서 고친 숫자가 위 목록의 임시 값에 가려지지 않게
+            if (editing !== 'new') {
+              setDraft((d) => {
+                const n = { ...d }
+                delete n[editing.id]
+                return n
+              })
+            }
+            setEditing(null)
+          }}
+        />
+      )}
     </main>
   )
 }
 
-export function AdminApprove() {
-  const { requests, coupons, resolveCoupon, deleteCoupon } = useStore()
+/** 박스 없이 쿠폰 선물하기 */
+function GiftSheet({ onClose }: { onClose: () => void }) {
+  const { shopRewards, giftCoupon } = useStore()
+  const [busy, setBusy] = useState(false)
+  const list = shopRewards.filter((r) => !r.refund)
+
+  return (
+    <div className="sheet-bg" onClick={onClose}>
+      <div className="sheet" role="dialog" aria-modal="true" aria-label="쿠폰 선물하기" onClick={(e) => e.stopPropagation()}>
+        <h2 className="hand" style={{ fontSize: 28, margin: 0 }}>쿠폰 선물하기</h2>
+        <p className="muted small" style={{ margin: 0 }}>고르면 운동러 쿠폰함에 바로 들어가고 알림이 가요. 생일이나 특별한 날에 써요.</p>
+        {(['legend', 'rare', 'common'] as Grade[]).map((g) =>
+          list
+            .filter((r) => r.grade === g)
+            .map((r) => (
+              <button
+                key={r.id}
+                className="card row"
+                disabled={busy}
+                style={{ border: 0, gap: 12, padding: '12px 14px', textAlign: 'left' }}
+                onClick={async () => {
+                  if (!window.confirm(`${r.name}${eul(r.name)} 선물할까요?`)) return
+                  setBusy(true)
+                  try {
+                    await giftCoupon(r.id)
+                    onClose()
+                  } catch {
+                    setBusy(false)
+                  }
+                }}
+              >
+                <span className="chip solid" style={{ background: GRADE_COLOR[g] }}>{GRADE_LABEL[g]}</span>
+                <span style={{ flex: 1, fontSize: 15 }}>{r.name}</span>
+                <span aria-hidden="true">🎁</span>
+              </button>
+            )),
+        )}
+        <button className="btn ghost" style={{ minHeight: 44 }} onClick={onClose}>닫기</button>
+      </div>
+    </div>
+  )
+}
+
+/** 상품 추가/수정 창 */
+function RewardSheet({ reward, onClose }: { reward: Reward; onClose: () => void }) {
+  const { saveReward, removeReward } = useStore()
+  const [r, setR] = useState(reward)
+  const [busy, setBusy] = useState(false)
+  const isNew = !reward.id
+  const isMiss = !!reward.refund
+  const ok = r.name.trim() && r.stub.trim() && r.weight >= 0
+
+  const run = async (fn: () => Promise<void>) => {
+    setBusy(true)
+    try {
+      await fn()
+      onClose()
+    } catch {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="sheet-bg" onClick={onClose}>
+      <div className="sheet" role="dialog" aria-modal="true" aria-label={isNew ? '상품 추가' : '상품 고치기'} onClick={(e) => e.stopPropagation()}>
+        <h2 className="hand" style={{ fontSize: 28, margin: 0 }}>{isNew ? '상품 추가' : '상품 고치기'}</h2>
+        {!isMiss && (
+          <div className="row" role="radiogroup" aria-label="등급" style={{ gap: 6 }}>
+            {(['common', 'rare', 'legend'] as Grade[]).map((g) => (
+              <button
+                key={g}
+                role="radio"
+                aria-checked={r.grade === g}
+                className="chip solid"
+                onClick={() => setR({ ...r, grade: g })}
+                style={{ background: r.grade === g ? GRADE_COLOR[g] : '#fff', boxShadow: r.grade === g ? 'inset 0 0 0 2px var(--brown)' : 'inset 0 0 0 1.5px var(--line-2)', fontSize: 14, padding: '6px 14px', border: 0 }}
+              >
+                {GRADE_LABEL[g]}
+              </button>
+            ))}
+          </div>
+        )}
+        <label className="field">
+          이름
+          <input value={r.name} maxLength={20} onChange={(e) => setR({ ...r, name: e.target.value })} placeholder="예: 손편지 받기권" />
+        </label>
+        <label className="field">
+          쿠폰 왼쪽에 크게 적힐 말 (6자 이내)
+          <input value={r.stub} maxLength={6} onChange={(e) => setR({ ...r, stub: e.target.value })} placeholder="예: 편지" />
+        </label>
+        <label className="field">
+          설명
+          <input value={r.desc} maxLength={40} onChange={(e) => setR({ ...r, desc: e.target.value })} placeholder="예: 정성 가득 손편지 한 통" />
+        </label>
+        <label className="field">
+          뽑힐 숫자 (가중치)
+          <input type="number" inputMode="numeric" value={r.weight} onChange={(e) => setR({ ...r, weight: Math.max(0, Math.min(999, Math.round(Number(e.target.value) || 0))) })} />
+        </label>
+        <div className="row">
+          {!isNew && !isMiss && (
+            <button
+              className="btn ghost"
+              style={{ flex: 1, color: 'var(--stamp)', boxShadow: 'inset 0 0 0 2px var(--stamp)' }}
+              disabled={busy}
+              onClick={() => {
+                if (window.confirm(`${reward.name}${eul(reward.name)} 상점에서 뺄까요? 이미 받은 쿠폰은 그대로 남아요.`)) run(() => removeReward(reward.id))
+              }}
+            >
+              상점에서 빼기
+            </button>
+          )}
+          <button className="btn" style={{ flex: 2 }} disabled={!ok || busy} onClick={() => run(() => saveReward({ ...r, name: r.name.trim(), stub: r.stub.trim(), desc: r.desc.trim() }))}>
+            {busy ? '저장 중…' : isNew ? '추가하기' : '저장하기'}
+          </button>
+        </div>
+        <button className="btn ghost" style={{ minHeight: 44 }} onClick={onClose}>닫기</button>
+      </div>
+    </div>
+  )
+}
+
+const COUPON_TABS: { id: CouponStatus; label: string }[] = [
+  { id: 'owned', label: '보유' },
+  { id: 'requested', label: '요청 중' },
+  { id: 'used', label: '사용 완료' },
+]
+
+/** 관리자: 운동러 쿠폰 전체 보기 · 아무 쿠폰이나 지우기 */
+function CouponManager() {
+  const { coupons, deleteCoupon, rewardOf } = useStore()
+  const [tab, setTab] = useState<CouponStatus>('owned')
+  const list = coupons.filter((c) => c.status === tab).reverse()
+
+  return (
+    <>
+      <h2 className="hand" style={{ fontSize: 28, margin: '18px 0 0' }}>운동러 쿠폰 관리</h2>
+      <p className="muted small" style={{ margin: '-6px 0 0' }}>잘못 나왔거나 정리하고 싶은 쿠폰을 바로 지울 수 있어요. 지우면 되돌릴 수 없어요.</p>
+      <div className="seg" role="tablist">
+        {COUPON_TABS.map((t) => (
+          <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}>
+            {t.label} {coupons.filter((c) => c.status === t.id).length}
+          </button>
+        ))}
+      </div>
+      {list.length === 0 && <div className="empty">비어 있어요</div>}
+      {list.map((c) => (
+        <Ticket
+          key={c.id}
+          coupon={c}
+          action={
+            <button
+              className="btn sm ghost"
+              onClick={() => {
+                const name = rewardOf(c)?.name ?? '쿠폰'
+                if (!window.confirm(`${name}${eul(name)} 지울까요? 운동러 쿠폰함에서도 사라지고 되돌릴 수 없어요.`)) return
+                deleteCoupon(c.id).catch(() => undefined)
+              }}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}
+            >
+              <IconTrash size={16} /> 삭제
+            </button>
+          }
+        />
+      ))}
+    </>
+  )
+}
+
+/** 관리자 홈: 숫자 한눈에 + 다가오는 쿠폰 약속 + 확인할 것 */
+export function AdminApprove({ onGo }: { onGo?: (tab: string) => void }) {
+  const { requests, coupons, resolveCoupon, deleteCoupon, balance, hasWorkout, rewardOf } = useStore()
+  const [gifting, setGifting] = useState(false)
+  const today = todayKey()
   const pending = requests.filter((r) => r.status === 'pending')
   const couponReqs = coupons.filter((c) => c.status === 'requested')
+
+  const wk = weekStart(today)
+  const weekDone = new Set(requests.filter((r) => r.status === 'approved' && weekStart(r.date) === wk && hasWorkout(r.date)).map((r) => r.date)).size
+  // 날짜가 정해진 쿠폰 중 오늘 이후 (요청 중인 것도 포함)
+  const upcoming = coupons
+    .filter((c) => c.wantDate && c.wantDate >= today && (c.status === 'used' || c.status === 'requested'))
+    .sort((a, b) => (a.wantDate! < b.wantDate! ? -1 : 1))
+    .slice(0, 4)
+  const dday = (d: string) => {
+    const n = Math.round((fromKey(d).getTime() - fromKey(today).getTime()) / 86400000)
+    return n === 0 ? 'D-day' : `D-${n}`
+  }
 
   return (
     <main className="screen">
@@ -93,15 +316,54 @@ export function AdminApprove() {
           <God size={52} />
         </span>
         <span className="chip solid" style={{ background: 'var(--brown)', color: '#fff8ec' }}>관리자 모드</span>
+        <span className="muted small">{longLabel(today)}</span>
       </div>
-      <div className="row" style={{ gap: 10 }}>
-        <h1 className="title" style={{ fontSize: 36 }}>확인해 주세요</h1>
+
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8 }}>
+        <div className="card" style={{ padding: '10px 12px' }}>
+          <div className="muted" style={{ fontSize: 11 }}>확인할 것</div>
+          <div className="hand" style={{ fontSize: 30, color: pending.length + couponReqs.length ? 'var(--stamp)' : 'var(--ink)' }}>{pending.length + couponReqs.length}</div>
+        </div>
+        <div className="card" style={{ padding: '10px 12px' }}>
+          <div className="muted" style={{ fontSize: 11 }}>이번 주 운동</div>
+          <div className="hand" style={{ fontSize: 30 }}>{weekDone}/{WEEKLY_GOAL}</div>
+        </div>
+        <button className="card" onClick={() => onGo?.('points')} style={{ padding: '10px 12px', border: 0, textAlign: 'left' }}>
+          <div className="muted" style={{ fontSize: 11 }}>운동러 포인트</div>
+          <div className="hand" style={{ fontSize: 30 }}>{balance}</div>
+        </button>
+      </div>
+
+      {upcoming.length > 0 && (
+        <div className="card" style={{ padding: '12px 16px' }}>
+          <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 4 }}>다가오는 약속</div>
+          {upcoming.map((c) => {
+            const r = rewardOf(c)
+            return (
+              <div key={c.id} className="row" style={{ padding: '8px 0', borderBottom: '1.5px dashed var(--line)', gap: 10 }}>
+                <span className="chip solid" style={{ background: r ? GRADE_COLOR[r.grade] : '#fff' }}>{shortLabel(c.wantDate!).split(' ')[0]}</span>
+                <span style={{ flex: 1, fontSize: 14 }}>{r?.name ?? '쿠폰'}{c.status === 'requested' ? ' (수락 전)' : ''}</span>
+                <span className="hand" style={{ fontSize: 18, color: 'var(--stamp)' }}>{dday(c.wantDate!)}</span>
+              </div>
+            )
+          })}
+        </div>
+      )}
+
+      <div className="row">
+        <button className="btn ghost" style={{ flex: 1, minHeight: 46, fontSize: 14 }} onClick={() => onGo?.('points')}>🎁 보너스 주기</button>
+        <button className="btn ghost" style={{ flex: 1, minHeight: 46, fontSize: 14 }} onClick={() => setGifting(true)}>🎟️ 쿠폰 선물</button>
+      </div>
+
+      <div className="row" style={{ gap: 10, marginTop: 4 }}>
+        <h1 className="title" style={{ fontSize: 32 }}>확인해 주세요</h1>
         {pending.length > 0 && (
           <span style={{ width: 28, height: 28, borderRadius: '50%', background: 'var(--stamp)', color: '#fff', fontWeight: 700, fontSize: 14, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             {pending.length}
           </span>
         )}
       </div>
+      {gifting && <GiftSheet onClose={() => setGifting(false)} />}
 
       {pending.length === 0 && couponReqs.length === 0 && <div className="card empty">지금은 확인할 게 없어요</div>}
       {pending.map((r) => (
@@ -137,7 +399,7 @@ export function AdminApprove() {
 }
 
 function RequestCard({ req }: { req: WorkoutRequest }) {
-  const { review, checks, deleteRequest, planOn } = useStore()
+  const { review, checks, deleteRequest, planOn, hasWorkout } = useStore()
   const [comment, setComment] = useState('')
   const [busy, setBusy] = useState(false)
   const decide = (approve: boolean) => {
@@ -150,8 +412,11 @@ function RequestCard({ req }: { req: WorkoutRequest }) {
     deleteRequest(req.id).catch(() => setBusy(false))
   }
   const plan = planOn(req.date)
-  const done = (checks[req.date] ?? []).length
+  const moveCount = plan ? movesFor(plan).length : 0
+  const done = setsDone(checks[req.date] ?? [], moveCount)
   const isStrength = plan && ['upper', 'lower', 'upperWalk', 'lowerWalk'].includes(plan.kind)
+  const extra = !hasWorkout(req.date)
+  const pts = extra ? EXTRA_POINTS : POINTS_PER_WORKOUT
 
   return (
     <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -159,7 +424,7 @@ function RequestCard({ req }: { req: WorkoutRequest }) {
       <div className="row">
         <span style={{ width: 40, height: 40, borderRadius: '50%', overflow: 'hidden', flex: 'none' }}><Pig size={48} /></span>
         <div style={{ flex: 1 }}>
-          <div style={{ fontSize: 14, fontWeight: 700 }}>운동러가 완료를 요청했어요</div>
+          <div style={{ fontSize: 14, fontWeight: 700 }}>{extra ? '➕ 쉬는 날 추가 운동을 했대요' : '운동러가 완료를 요청했어요'}</div>
           <div className="muted" style={{ fontSize: 12 }}>{shortLabel(req.date)} · {timeLabel(req.createdAt)}</div>
         </div>
         <button aria-label="요청 삭제" title="요청 삭제" disabled={busy} onClick={remove} style={{ background: 'none', border: 0, padding: 8, color: 'var(--muted)' }}>
@@ -173,8 +438,8 @@ function RequestCard({ req }: { req: WorkoutRequest }) {
           <div className="empty small" style={{ padding: 20, background: 'var(--paper)' }}>사진 없이 보냈어요</div>
         )}
         <div className="hand" style={{ fontSize: 17, padding: '6px 2px 8px' }}>
-          {plan ? KIND_LABEL[plan.kind] : ''}
-          {isStrength ? ` ${repsOf(plan)}회 × 3세트 · 체크 ${done}개` : ''}
+          {extra ? `추가 운동 · 운동이 없는 날이라 +${EXTRA_POINTS}P` : plan ? KIND_LABEL[plan.kind] : ''}
+          {!extra && isStrength ?` ${repsOf(plan)}회 × 3세트 · 세트 ${done}/${moveCount * 3}` : ''}
           {plan?.origin ? ` · ${shortLabel(plan.origin)}에서 옮김` : ''}
         </div>
       </div>
@@ -187,7 +452,7 @@ function RequestCard({ req }: { req: WorkoutRequest }) {
       </label>
       <div className="row">
         <button className="btn ghost" style={{ flex: 1, fontSize: 15 }} disabled={busy} onClick={() => decide(false)}>다시 해볼까요</button>
-        <button className="btn" style={{ flex: 1.4, fontSize: 15 }} disabled={busy} onClick={() => decide(true)}>승인하고 +10P</button>
+        <button className="btn" style={{ flex: 1.4, fontSize: 15 }} disabled={busy} onClick={() => decide(true)}>승인하고 +{pts}P</button>
       </div>
     </div>
   )

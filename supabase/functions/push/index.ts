@@ -25,6 +25,10 @@ interface Hook {
   plan?: any
   /** 누가 했는지 (user/admin) */
   actor?: Role | null
+  /** 운동 요청: 운동이 없는 날의 추가 운동인지 */
+  extra?: boolean | null
+  /** 운동 요청: 승인으로 받은 포인트 */
+  points?: number | null
   // deno-lint-ignore no-explicit-any
   record: any
   // deno-lint-ignore no-explicit-any
@@ -54,7 +58,7 @@ const KIND: Record<string, string> = {
   lowerWalk: '하체+걷기',
 }
 
-function messageFor({ table, type, record: rec, old_record: old, reward, plan, actor }: Hook): Msg | null {
+function messageFor({ table, type, record: rec, old_record: old, reward, plan, actor, extra, points }: Hook): Msg | null {
   // 운동하는 날 밤 12시 알림 (daily_reminder 가 보내요)
   if (table === 'reminder') {
     const place = rec.place === 'parents' ? '본가' : '집'
@@ -84,13 +88,13 @@ function messageFor({ table, type, record: rec, old_record: old, reward, plan, a
     if (type === 'INSERT') {
       return {
         to: 'admin',
-        title: '💪 운동 완료 요청이 왔어요',
-        body: `${md(rec.date)} 운동 다 했대요${rec.memo ? ` — "${rec.memo}"` : ''}`,
+        title: extra ? '➕ 추가 운동 요청이 왔어요' : '💪 운동 완료 요청이 왔어요',
+        body: `${md(rec.date)} ${extra ? '쉬는 날인데 운동했대요' : '운동 다 했대요'}${rec.memo ? ` — "${rec.memo}"` : ''}`,
         tag: `req-${rec.id}`,
       }
     }
     if (type === 'UPDATE' && old?.status === 'pending' && rec.status === 'approved') {
-      return { to: 'user', title: '✅ 승인! +10P', body: rec.comment ? `관리자: ${rec.comment}` : `${md(rec.date)} 운동 도장 쾅!`, tag: `req-${rec.id}` }
+      return { to: 'user', title: `✅ 승인! +${points ?? 10}P`, body: rec.comment ? `관리자: ${rec.comment}` : `${md(rec.date)} 운동 도장 쾅!`, tag: `req-${rec.id}` }
     }
     if (type === 'UPDATE' && old?.status === 'pending' && rec.status === 'rejected') {
       return { to: 'user', title: '🙏 다시 해볼까요?', body: rec.comment ? `관리자: ${rec.comment}` : `${md(rec.date)} 요청이 반려됐어요`, tag: `req-${rec.id}` }
@@ -99,6 +103,10 @@ function messageFor({ table, type, record: rec, old_record: old, reward, plan, a
 
   if (table === 'coupons') {
     const name = reward?.name ?? '쿠폰'
+    // 관리자가 박스 없이 바로 선물한 쿠폰
+    if (type === 'INSERT' && actor === 'admin') {
+      return { to: 'user', title: '🎁 쿠폰 선물이 왔어요!', body: `${name} · 쿠폰함에서 확인해 보세요`, tag: `coupon-${rec.id}` }
+    }
     if (type === 'INSERT' && reward?.grade === 'legend') {
       return { to: 'admin', title: '🌟 전설 등장!', body: `운동러가 ${name}${eulReul(name)} 뽑았어요`, tag: `coupon-${rec.id}` }
     }
@@ -115,7 +123,7 @@ function messageFor({ table, type, record: rec, old_record: old, reward, plan, a
 
   if (table === 'point_ledger' && type === 'INSERT') {
     // 승인·박스·주간 보너스는 따로 알림이 가니, 관리자가 직접 준 포인트만
-    const auto = /^(운동 완료|주 \d+회|랜덤박스|꽝)/.test(rec.reason)
+    const auto = /^(운동 완료|추가 운동|주 \d+회|랜덤박스|꽝)/.test(rec.reason)
     if (!auto && rec.amount !== 0) {
       return { to: 'user', title: rec.amount > 0 ? `🎁 보너스 +${rec.amount}P` : `포인트 ${rec.amount}P`, body: rec.reason, tag: `ledger-${rec.id}` }
     }

@@ -1,8 +1,9 @@
 import { useState } from 'react'
-import { KIND_LABEL, PLAN_BY_DATE, isWorkout, type DayPlan } from '../data/plan'
-import { WEEKLY_GOAL } from '../data/rewards'
+import { KIND_LABEL, KIND_SHORT, PLAN_BY_DATE, isWorkout, type DayPlan } from '../data/plan'
+import { EXTRA_POINTS, WEEKLY_GOAL } from '../data/rewards'
 import { TIP, repsOf } from '../data/routines'
-import { longLabel, shortLabel, todayKey, weekStart } from '../lib/date'
+import { dow, fromKey, longLabel, shortLabel, todayKey, weekStart } from '../lib/date'
+import RecapCard from '../components/Recap'
 import { weekDays } from '../lib/schedule'
 import { eul } from '../lib/text'
 import { useStore } from '../lib/store'
@@ -11,14 +12,15 @@ import InstallBanner from '../components/InstallBanner'
 import PushCard from '../components/PushCard'
 
 export default function Today() {
-  const { balance, requests, planOn, nextWorkout, whyNot, requestFor } = useStore()
+  const { balance, requests, planOn, nextWorkout, whyNot, requestFor, hasWorkout } = useStore()
   const today = todayKey()
   const plan = planOn(today)
   const next = nextWorkout(today)
   const todayHasWorkout = !!plan && isWorkout(plan.kind)
+  const recapMonth = recapMonthFor(today)
 
   const wk = weekStart(today)
-  const doneThisWeek = new Set(requests.filter((r) => r.status === 'approved' && weekStart(r.date) === wk).map((r) => r.date)).size
+  const doneThisWeek = new Set(requests.filter((r) => r.status === 'approved' && weekStart(r.date) === wk && hasWorkout(r.date)).map((r) => r.date)).size
 
   // 오늘 운동이 없으면: 이번 주에 못 한 운동 → 오늘 하기, 없으면 이번 주 남은 운동 → 미리 하기
   const free = (d: string) => {
@@ -55,6 +57,9 @@ export default function Today() {
         </div>
       </div>
 
+      <WeekStrip today={today} doneThisWeek={doneThisWeek} />
+      {recapMonth && <RecapCard month={recapMonth} />}
+
       {missed && <QuickMove plan={missed} today={today} title="못 한 운동이 있어요" action="오늘 하기" />}
       {ahead && <QuickMove plan={ahead} today={today} title="오늘 미리 할 수 있어요" action="미리 하기" />}
 
@@ -70,20 +75,6 @@ export default function Today() {
         <div className="card empty">관리자가 새 달 계획을 넣으면 여기에 나와요.</div>
       )}
 
-      <div className="between">
-        <span style={{ fontSize: 14 }}>이번 주 운동</span>
-        <div className="row" style={{ gap: 8 }}>
-          {Array.from({ length: WEEKLY_GOAL }, (_, i) =>
-            i < doneThisWeek ? (
-              <span key={i} className="stamp" style={{ width: 30, height: 30, fontSize: 15, transform: 'rotate(-12deg)' }}>완</span>
-            ) : (
-              <span key={i} style={{ width: 30, height: 30, borderRadius: '50%', border: '2px dashed #c9b89e' }} />
-            ),
-          )}
-          <span className="hand" style={{ fontSize: 20, marginLeft: 4 }}>{Math.min(doneThisWeek, WEEKLY_GOAL)} / {WEEKLY_GOAL}</span>
-        </div>
-      </div>
-
       {next && !todayHasWorkout && (
         <div className="card">
           <span className="tape" style={{ top: -10, right: 22, transform: 'rotate(5deg)', background: 'rgba(201,217,166,.85)' }} />
@@ -96,6 +87,69 @@ export default function Today() {
       )}
     </main>
   )
+}
+
+/** 이번 주 7일: 완료 도장, 추가 운동, 오늘 표시 */
+function WeekStrip({ today, doneThisWeek }: { today: string; doneThisWeek: number }) {
+  const { planOn, requestFor } = useStore()
+  const days = weekDays(today)
+  const extras = days.filter((d) => {
+    const p = planOn(d)
+    return requestFor(d)?.status === 'approved' && !(p && isWorkout(p.kind))
+  }).length
+  const toBonus = Math.max(0, WEEKLY_GOAL - doneThisWeek)
+
+  return (
+    <div className="card" style={{ padding: '10px 8px' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: 2, textAlign: 'center' }}>
+        {days.map((d) => {
+          const p = planOn(d)
+          const r = requestFor(d)
+          const work = !!p && isWorkout(p.kind)
+          const isToday = d === today
+          const day = fromKey(d)
+          return (
+            <div
+              key={d}
+              style={{ borderRadius: 10, padding: '3px 0 4px', background: isToday ? 'var(--brown)' : work ? 'var(--workday)' : 'transparent', color: isToday ? '#fff8ec' : 'var(--ink)' }}
+            >
+              <div style={{ fontSize: 11, color: isToday ? '#fff8ec' : day.getDay() === 0 ? 'var(--stamp)' : 'var(--muted)' }}>{dow(d)}</div>
+              <div style={{ fontSize: 15, fontWeight: 700 }}>{day.getDate()}</div>
+              <div style={{ height: 20, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                {r?.status === 'approved' ? (
+                  work ? (
+                    <span className="stamp" style={{ width: 20, height: 20, fontSize: 11, border: '1.5px solid var(--stamp)' }}>완</span>
+                  ) : (
+                    <span style={{ fontSize: 10, fontWeight: 700, background: '#e6f0d3', color: '#3b2f25', borderRadius: 6, padding: '0 4px' }}>+{EXTRA_POINTS}</span>
+                  )
+                ) : r?.status === 'pending' ? (
+                  <span style={{ fontSize: 10 }}>⏳</span>
+                ) : work && p ? (
+                  <span style={{ fontSize: 10 }}>{KIND_SHORT[p.kind]}</span>
+                ) : null}
+              </div>
+            </div>
+          )
+        })}
+      </div>
+      <div className="between" style={{ marginTop: 6, padding: '0 6px', fontSize: 12 }}>
+        <span className="muted">이번 주 {Math.min(doneThisWeek, WEEKLY_GOAL)} / {WEEKLY_GOAL}{extras ? ` · 추가 운동 ${extras}번` : ''}</span>
+        <span style={{ fontWeight: 700 }}>{toBonus ? `보너스까지 ${toBonus}번` : '이번 주 보너스 달성! 🎉'}</span>
+      </div>
+    </div>
+  )
+}
+
+/** 결산 카드를 보여줄 달: 그 달 마지막 날 ~ 다음 달 3일 */
+function recapMonthFor(today: string): string | null {
+  const d = fromKey(today)
+  const last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()
+  if (d.getDate() === last) return today.slice(0, 7)
+  if (d.getDate() <= 3) {
+    const prev = new Date(d.getFullYear(), d.getMonth() - 1, 1)
+    return `${prev.getFullYear()}-${String(prev.getMonth() + 1).padStart(2, '0')}`
+  }
+  return null
 }
 
 function QuickMove({ plan, today, title, action }: { plan: DayPlan; today: string; title: string; action: string }) {
