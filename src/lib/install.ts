@@ -3,6 +3,7 @@
 // - 아이폰 Safari: 자동 설치 기능이 없어서 공유 → 홈 화면에 추가 방법을 보여줘요.
 // - 카카오톡 같은 앱 안 브라우저: 설치가 안 되니 Safari/크롬으로 열어줘요.
 import { useEffect, useState } from 'react'
+import { desktopModeZoom } from './viewport'
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>
@@ -33,7 +34,8 @@ export const isStandalone = () =>
   (navigator as Navigator & { standalone?: boolean }).standalone === true
 
 export const isIOS = () => /iPhone|iPad|iPod/i.test(ua()) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
-export const isAndroid = () => /Android/i.test(ua())
+// 데스크톱 사이트 모드에서는 크롬이 PC 인 척해서 이름에 Android 가 안 나와요
+export const isAndroid = () => /Android/i.test(ua()) || desktopModeZoom() > 1
 const inKakao = () => /KAKAOTALK/i.test(ua())
 const inOtherInApp = () => /NAVER\(inapp|Instagram|FBAN|FBAV|Line\//i.test(ua())
 /** 아이폰에서 Safari 가 아닌 브라우저(크롬, 네이버앱 등) */

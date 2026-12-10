@@ -47,22 +47,29 @@ export function DayCard({ plan }: { plan: DayPlan }) {
   return (
     <div className="card" style={{ paddingTop: 22 }}>
       <span className="tape" style={{ top: -11, left: '50%', marginLeft: -42, transform: 'rotate(-3deg)' }} />
-      <div className="between" style={{ alignItems: 'baseline', marginBottom: 2 }}>
-        <span className="hand" style={{ fontSize: 24 }}>
-          {plan.kind === 'upper' || plan.kind === 'upperWalk' ? '상체 (팔뚝 집중)' : KIND_LABEL[plan.kind]}
-        </span>
-        {moves.length > 0 && <span className="muted small">{reps}회 × 3세트 · 세트를 눌러 채워요</span>}
+      {/* 제목 한 줄, 횟수 안내는 그 아래 한 줄 (좁은 화면에서 서로 밀어내지 않게) */}
+      <div className="hand" style={{ fontSize: 24, lineHeight: 1.2 }}>
+        {plan.kind === 'upper' || plan.kind === 'upperWalk' ? '상체 (팔뚝 집중)' : KIND_LABEL[plan.kind]}
       </div>
+      {moves.length > 0 && (
+        <div className="between muted" style={{ fontSize: 12, marginTop: 2, marginBottom: 4 }}>
+          <span><b style={{ color: 'var(--ink)', fontSize: 14 }}>{reps}회 × 3세트</b></span>
+          <span>세트를 눌러 채워요</span>
+        </div>
+      )}
 
       {moves.map((m, i) => {
         const done = [0, 1, 2].every((s) => isSetDone(checked, i, s))
         return (
           <div key={m.name}>
             <div className="move">
+              {/* 동작 이름 한 줄 + 무게·양쪽은 작은 둘째 줄 (모든 동작이 같은 모양) */}
               <button className={`move-name${done ? ' done' : ''}`} onClick={() => setOpen(open === i ? null : i)} aria-expanded={open === i}>
-                {m.name}
-                {m.bothSides && <span className="muted small"> (양쪽)</span>}
-                <span className="wt" style={{ marginLeft: 6 }}>{m.weight}</span>
+                <span style={{ display: 'block', lineHeight: 1.3 }}>{m.name}</span>
+                <span className="muted" style={{ display: 'block', fontSize: 12, marginTop: 1, textDecoration: 'none' }}>
+                  {m.weight}
+                  {m.bothSides ? ' · 양쪽 각각' : ''} · 자세 보기 ›
+                </span>
               </button>
               <span className="row" style={{ gap: 5 }}>
                 {[0, 1, 2].map((s) => {

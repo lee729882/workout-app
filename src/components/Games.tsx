@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { GAME_META, GAME_ORDER, type GameId, type Prize } from '../data/daily'
 import { BOX_PRICE } from '../data/rewards'
 import { shortLabel, todayKey } from '../lib/date'
-import { useStore, type GameResult } from '../lib/store'
+import { gameStatus, useStore, type GameResult } from '../lib/store'
 import { IconClose } from './Icons'
 
 const buzz = (p: number[]) => {
@@ -17,9 +17,10 @@ const buzz = (p: number[]) => {
 
 /** 오늘 화면·상점에 붙는 카드 */
 export function GameCard() {
-  const { gamePlays } = useStore()
+  const store = useStore()
   const [open, setOpen] = useState(false)
-  const played = gamePlays.find((g) => g.date === todayKey())
+  const { plays, canPlay, extra } = gameStatus(store, todayKey())
+  const played = canPlay ? undefined : plays[0]
   return (
     <>
       <button className="card row" onClick={() => setOpen(true)} style={{ border: 0, gap: 12, textAlign: 'left', padding: '12px 14px' }}>
@@ -27,7 +28,11 @@ export function GameCard() {
         <span style={{ flex: 1 }}>
           <span style={{ display: 'block', fontWeight: 700, fontSize: 14 }}>오늘의 게임</span>
           <span className="muted" style={{ fontSize: 12 }}>
-            {played ? `오늘은 ${GAME_META[played.game].title} · ${played.points ? `+${played.points}P` : played.label}` : '아직 안 했어요 · 하루 1번'}
+            {played
+              ? `오늘은 ${GAME_META[played.game].title} · ${played.points ? `+${played.points}P` : played.label}`
+              : extra
+                ? '🎁 관리자가 한 판 더 줬어요!'
+                : '아직 안 했어요 · 하루 1번'}
           </span>
         </span>
         <span className="btn sm" style={played ? { background: '#fff', color: 'var(--brown)', boxShadow: 'inset 0 0 0 2px var(--brown)' } : undefined}>
@@ -40,9 +45,10 @@ export function GameCard() {
 }
 
 export function GamesSheet({ onClose }: { onClose: () => void }) {
-  const { gamePlays, balance, role } = useStore()
-  const today = todayKey()
-  const played = gamePlays.find((g) => g.date === today)
+  const store = useStore()
+  const { gamePlays, balance, role } = store
+  const { plays, canPlay, extra } = gameStatus(store, todayKey())
+  const played = canPlay ? undefined : plays[0]
   const [game, setGame] = useState<GameId | null>(null)
 
   return (
@@ -78,7 +84,13 @@ export function GamesSheet({ onClose }: { onClose: () => void }) {
                 </div>
               ) : (
                 <>
-                  <p className="muted small" style={{ margin: '-6px 0 0' }}>오늘은 하나만 할 수 있어요. 뭘 해볼까요?</p>
+                  {extra ? (
+                    <div className="card" style={{ padding: '10px 14px', background: 'var(--note)', boxShadow: 'none', fontSize: 14, fontWeight: 700 }}>
+                      🎁 관리자가 한 번 더 할 수 있게 해줬어요!
+                    </div>
+                  ) : (
+                    <p className="muted small" style={{ margin: '-6px 0 0' }}>오늘은 하나만 할 수 있어요. 뭘 해볼까요?</p>
+                  )}
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 10 }}>
                     {GAME_ORDER.map((g) => (
                       <button key={g} className="card" onClick={() => setGame(g)} style={{ border: 0, textAlign: 'center', padding: '18px 10px' }}>
@@ -94,8 +106,8 @@ export function GamesSheet({ onClose }: { onClose: () => void }) {
               {gamePlays.length > 0 && (
                 <div className="card" style={{ padding: '10px 14px' }}>
                   <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 4 }}>지난 기록</div>
-                  {gamePlays.slice(0, 7).map((g) => (
-                    <div key={g.date} className="between" style={{ fontSize: 13, padding: '6px 0', borderBottom: '1.5px dashed var(--line)' }}>
+                  {gamePlays.slice(0, 7).map((g, i) => (
+                    <div key={`${g.date}-${i}`} className="between" style={{ fontSize: 13, padding: '6px 0', borderBottom: '1.5px dashed var(--line)' }}>
                       <span>{shortLabel(g.date)} · {GAME_META[g.game].emoji} {GAME_META[g.game].title}</span>
                       <b style={{ color: g.points >= 10 ? 'var(--stamp)' : undefined }}>{g.points ? `+${g.points}P${g.points >= 10 ? ' 대박!' : ''}` : g.label}</b>
                     </div>
@@ -176,10 +188,12 @@ function Scratch({ onBack }: { onBack: () => void }) {
     grad.addColorStop(1, '#a9a9a9')
     g.fillStyle = grad
     g.fillRect(0, 0, rect.width, rect.height)
+    // 화면 전체가 확대돼 있을 때(데스크톱 사이트 모드)도 글자·붓 크기가 같아 보이게
+    const k = c.offsetWidth ? rect.width / c.offsetWidth : 1
     g.fillStyle = '#6f6f6f'
-    g.font = '700 20px Gaegu, cursive'
+    g.font = `700 ${20 * k}px Gaegu, cursive`
     g.textAlign = 'center'
-    g.fillText('여기를 손가락으로 긁어요', rect.width / 2, rect.height / 2 + 7)
+    g.fillText('여기를 손가락으로 긁어요', rect.width / 2, rect.height / 2 + 7 * k)
   }, [])
 
   const last = useRef<{ x: number; y: number } | null>(null)
@@ -191,7 +205,7 @@ function Scratch({ onBack }: { onBack: () => void }) {
     const p = { x: e.clientX - rect.left, y: e.clientY - rect.top }
     g.globalCompositeOperation = 'destination-out'
     // 빠르게 문질러도 끊기지 않게 이전 위치와 선으로 이어요
-    g.lineWidth = 44
+    g.lineWidth = 44 * (c.offsetWidth ? rect.width / c.offsetWidth : 1)
     g.lineCap = 'round'
     g.beginPath()
     g.moveTo((last.current ?? p).x, (last.current ?? p).y)

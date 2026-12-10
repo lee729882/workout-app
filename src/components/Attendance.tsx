@@ -146,11 +146,20 @@ export function AttendanceCard({ onOpenFree }: { onOpenFree: () => void }) {
     <>
       <button className="card row" onClick={() => setOpen(true)} style={{ border: 0, gap: 12, textAlign: 'left', padding: '12px 14px' }}>
         <span className="stamp" style={{ width: 40, height: 40, fontSize: 14, flex: 'none' }}>출석</span>
-        <span style={{ flex: 1, minWidth: 0 }}>
-          <span style={{ display: 'block', fontWeight: 700, fontSize: 14 }}>출석 도장판 {b.pos}/{b.goal}</span>
+        <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 4 }}>
+          <span className="between" style={{ gap: 8 }}>
+            <span style={{ fontWeight: 700, fontSize: 14, whiteSpace: 'nowrap' }}>출석 도장판</span>
+            <span className="chip solid" style={{ background: 'var(--butter)', fontSize: 12, padding: '2px 8px' }}>{b.pos} / {b.goal}</span>
+          </span>
+          {/* 칸 막대: 동그라미 대신 얇은 막대라 좁은 화면에서도 글자를 밀어내지 않아요 */}
+          <span aria-hidden="true" style={{ display: 'grid', gridTemplateColumns: `repeat(${b.goal}, minmax(0, 1fr))`, gap: 3 }}>
+            {Array.from({ length: b.goal }, (_, i) => (
+              <span key={i} style={{ height: 6, borderRadius: 3, background: i < b.pos ? 'var(--stamp)' : 'var(--paper-2)' }} />
+            ))}
+          </span>
           <span className="muted" style={{ fontSize: 12 }}>
             {b.freeBoxes
-              ? `무료 박스 ${b.freeBoxes}개 있어요!`
+              ? `🎁 무료 박스 ${b.freeBoxes}개 있어요!`
               : b.pos === b.goal
                 ? '도장판 완성! 다음 출석부터 다시 1칸'
                 : b.pos
@@ -158,7 +167,6 @@ export function AttendanceCard({ onOpenFree }: { onOpenFree: () => void }) {
                   : '오늘부터 다시 모아요'}
           </span>
         </span>
-        <Dots pos={b.pos} goal={b.goal} />
       </button>
       {open && <AttendanceSheet onClose={() => setOpen(false)} onOpenFree={onOpenFree} />}
     </>

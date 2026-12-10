@@ -54,6 +54,8 @@ export interface Data {
   gamePlays: GamePlay[]
   /** 게임별 상품표 */
   games: Record<GameId, Prize[]>
+  /** 날짜별로 관리자가 준 "한 번 더" 횟수 */
+  gameResets: Record<string, number>
 }
 
 export interface Attendance {
@@ -112,6 +114,14 @@ export const EMPTY: Data = {
   nums: { ...DEFAULT_DAILY, free_box_count: 0, box_discount_count: 0 },
   gamePlays: [],
   games: DEFAULT_GAMES,
+  gameResets: {},
+}
+
+/** 오늘 게임을 몇 판 했고, 몇 판 할 수 있는지 */
+export function gameStatus(d: Pick<Data, 'gamePlays' | 'gameResets'>, date: string) {
+  const plays = d.gamePlays.filter((g) => g.date === date)
+  const allowed = 1 + (d.gameResets[date] ?? 0)
+  return { plays, allowed, canPlay: plays.length < allowed, extra: plays.length > 0 && plays.length < allowed }
 }
 
 /** 로컬 저장소와 Supabase 저장소가 똑같이 지키는 모양 */
@@ -134,6 +144,8 @@ export interface Backend extends Data {
   playGame: (game: GameId, choice?: string) => Promise<GameResult>
   /** 오늘의 OX 문제 (정답은 안 알려줘요) */
   todayQuiz: () => Promise<{ topic: string; question: string } | null>
+  /** 관리자: 오늘의 게임 한 번 더 주기 */
+  resetGame: () => Promise<void>
   /** 관리자: 출석·게임 숫자 저장 */
   saveDaily: (nums: Partial<Record<DailyKey, number>>, games: Partial<Record<GameId, Prize[]>>) => Promise<void>
   requestCoupon: (id: string, wantDate: string) => Promise<void>

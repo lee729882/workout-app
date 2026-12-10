@@ -88,8 +88,12 @@ export default function Shop({ onGoCoupons, freeTick = 0 }: { onGoCoupons?: () =
         <span className="tape" style={{ top: -11, right: 18, transform: 'rotate(7deg)', background: 'rgba(239,177,181,.8)' }} />
         <GiftBox />
         <div className="hand" style={{ fontSize: 30 }}>두근두근 랜덤박스</div>
-        <div className="small" style={{ color: 'var(--brown)' }}>
-          한 번 여는 데 {discounts > 0 ? <><s>{BOX_PRICE}P</s> <b>{price}P</b> (할인권 {discounts}장)</> : `${BOX_PRICE}P`} · 꽝이어도 10P는 돌려받아요
+        {/* 가격 한 줄, 안내 한 줄 (문장이 중간에서 꺾이지 않게) */}
+        <div style={{ textAlign: 'center', color: 'var(--brown)', lineHeight: 1.5 }}>
+          <div style={{ fontSize: 15 }}>
+            한 번 {discounts > 0 ? <><s className="muted">{BOX_PRICE}P</s> <b>{price}P</b> <span className="chip solid" style={{ background: '#c9c9e8', fontSize: 11, padding: '1px 7px' }}>할인권 {discounts}장</span></> : <b>{BOX_PRICE}P</b>}
+          </div>
+          <div className="muted" style={{ fontSize: 12 }}>꽝이어도 10P는 돌려받아요</div>
         </div>
         {freeBoxes > 0 && (
           <button className="btn" style={{ width: '100%', marginTop: 6, background: 'var(--stamp)' }} disabled={!!phase} onClick={() => open(true)}>

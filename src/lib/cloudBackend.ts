@@ -61,7 +61,7 @@ export function useCloudBackend(): Backend {
 
   const reload = useCallback(async () => {
     if (!session) return
-    const [profile, reqs, ledger, coupons, settings, checks, rewards, moves, people, attendance, streak, plays, games] = await Promise.all([
+    const [profile, reqs, ledger, coupons, settings, checks, rewards, moves, people, attendance, streak, plays, games, resets] = await Promise.all([
       sb.from('profiles').select('role').eq('id', session.user.id).maybeSingle(),
       sb.from('workout_requests').select('*').order('created_at'),
       sb.from('point_ledger').select('id, amount, reason, at').order('at'),
@@ -75,8 +75,9 @@ export function useCloudBackend(): Backend {
       sb.from('profiles').select('id, role'),
       sb.from('attendance').select('date, user_id, pass'),
       sb.from('user_streak').select('*').maybeSingle(),
-      sb.from('game_plays').select('*').order('date', { ascending: false }).limit(30),
+      sb.from('game_plays').select('*').order('date', { ascending: false }).order('at', { ascending: false }).limit(30),
       sb.from('game_config').select('*'),
+      sb.from('game_resets').select('date, count'),
     ])
     const pity = { data: (settings.data ?? []).find((s) => s.key === 'pity_count') }
     // workout_moves 는 update-v5.sql 전에는 없어서, 없으면 빈 목록으로 넘어가요
@@ -140,6 +141,7 @@ export function useCloudBackend(): Backend {
         detail: g.detail ?? undefined,
       })),
       games: { ...EMPTY.games, ...Object.fromEntries(((games.data ?? []) as { game: GameId; prizes: Prize[] }[]).map((g) => [g.game, g.prizes])) },
+      gameResets: Object.fromEntries(((resets.data ?? []) as { date: string; count: number }[]).map((r) => [r.date, r.count])),
     })
   }, [sb, session])
 
@@ -238,6 +240,10 @@ export function useCloudBackend(): Backend {
 
     playGame: async (game, choice) => {
       return (await rpc('play_game', { p_game: game, p_choice: choice ?? null })) as GameResult
+    },
+
+    resetGame: async () => {
+      await rpc('reset_game')
     },
 
     todayQuiz: async () => {

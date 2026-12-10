@@ -111,8 +111,8 @@ export const KIND_SHORT: Record<Kind, string> = {
   lower: '하체',
   cardio: '유산소',
   treadmill: '런닝',
-  upperWalk: '근력걷기',
-  lowerWalk: '근력걷기',
+  upperWalk: '상체+',
+  lowerWalk: '하체+',
 }
 
 export const SHIFT_COLOR: Record<Shift, string> = {

@@ -48,7 +48,7 @@ export function Ticket({ coupon, onUse, action }: { coupon: Coupon; onUse?: () =
     <div className="ticket" style={{ opacity: coupon.status === 'used' ? 0.6 : 1 }}>
       <div className="stub" style={{ background: GRADE_COLOR[r.grade] }}>
         <span style={{ fontSize: 11 }}>{GRADE_LABEL[r.grade]}</span>
-        <span className="hand">{r.stub}</span>
+        <span className="hand" style={r.stub.length > 3 ? { fontSize: 19 } : undefined}>{r.stub}</span>
       </div>
       <span className="notch" style={{ top: -8 }} />
       <span className="notch" style={{ bottom: -8 }} />

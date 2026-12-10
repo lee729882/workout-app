@@ -54,7 +54,7 @@ export default function Today({ onOpenFree }: { onOpenFree?: () => void }) {
           <h1 className="title" style={{ fontSize: 34, marginTop: 4 }}>{headline}</h1>
         </div>
         <div style={{ width: 66, height: 66, flex: 'none', borderRadius: '50%', background: 'var(--butter)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', transform: 'rotate(8deg)', boxShadow: '0 4px 0 #d9b551' }}>
-          <span style={{ fontSize: 10 }}>내 포인트</span>
+          <span style={{ fontSize: 11 }}>포인트</span>
           <span className="hand" style={{ fontSize: 24, lineHeight: 1 }}>{balance}P</span>
         </div>
       </div>
@@ -131,7 +131,7 @@ function WeekStrip({ today, doneThisWeek }: { today: string; doneThisWeek: numbe
                 ) : r?.status === 'pending' ? (
                   <span style={{ fontSize: 10 }}>⏳</span>
                 ) : work && p ? (
-                  <span style={{ fontSize: 10 }}>{KIND_SHORT[p.kind]}</span>
+                  <span style={{ fontSize: 11, whiteSpace: 'nowrap' }}>{KIND_SHORT[p.kind]}</span>
                 ) : null}
               </div>
             </div>

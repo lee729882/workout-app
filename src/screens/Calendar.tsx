@@ -78,9 +78,9 @@ export default function Calendar() {
               ) : (
                 p && <span className={`lab${work ? '' : ' rest'}`}>{KIND_SHORT[p.kind]}</span>
               )}
-              {p?.origin && <span className="moved">옮김</span>}
+              {p?.origin && <span className="moved" aria-label="옮긴 운동">🔁</span>}
               {req?.status === 'approved' && <span className="stamp">완료</span>}
-              {req?.status === 'pending' && <span className="wait">확인 중</span>}
+              {req?.status === 'pending' && <span className="wait" aria-label="확인 기다리는 중">⏳</span>}
             </button>
           )
         })}
@@ -91,7 +91,10 @@ export default function Calendar() {
         {(['E', 'N', 'O', 'D', 'V', 'm'] as const).map((s) => (
           <span key={s} className="chip solid" style={{ background: SHIFT_COLOR[s], fontSize: 11 }}>{s}</span>
         ))}
-        <span style={{ marginLeft: 'auto' }}>날짜를 누르면 자세히 보여요</span>
+      </div>
+      <div className="between muted" style={{ fontSize: 12, padding: '0 6px', flexWrap: 'wrap', gap: 6 }}>
+        <span>🔁 옮긴 운동 · ⏳ 확인 중 · 상체+ = 상체+걷기</span>
+        <span>날짜를 누르면 자세히</span>
       </div>
 
       {selPlan && (

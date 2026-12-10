@@ -6,7 +6,7 @@ import { KIND_LABEL } from '../data/plan'
 import { movesFor, repsOf } from '../data/routines'
 import { setsDone } from '../lib/checks'
 import { fromKey, longLabel, shortLabel, timeLabel, toKey, todayKey, weekStart } from '../lib/date'
-import { useStore, type CouponStatus, type WorkoutRequest } from '../lib/store'
+import { gameStatus, useStore, type CouponStatus, type WorkoutRequest } from '../lib/store'
 import { Ticket } from './Coupons'
 import { DAILY_LABEL, DEFAULT_DAILY, GAME_META, GAME_ORDER, expectedPoints, type DailyKey, type GameId, type Prize } from '../data/daily'
 import { eul } from '../lib/text'
@@ -55,13 +55,19 @@ export function AdminShop() {
           {preview
             .filter((r) => r.grade === g)
             .map((r) => (
-              <div key={r.id} className="row" style={{ padding: '10px 0 2px', gap: 8 }}>
-                <button
-                  onClick={() => setEditing(rewards.find((x) => x.id === r.id) ?? null)}
-                  style={{ flex: 1, minWidth: 0, fontSize: 14, textAlign: 'left', background: 'none', border: 0, padding: 0, textDecoration: 'underline dotted', textUnderlineOffset: 3 }}
-                >
-                  {r.refund ? `꽝 (${r.refund}P 환급)` : r.name}
-                </button>
+              // 이름 한 줄 + 숫자 조절 한 줄 (좁은 화면에서도 이름이 안 꺾여요)
+              <div key={r.id} style={{ padding: '10px 0 8px', borderBottom: '1.5px dashed var(--line)' }}>
+                <div className="between" style={{ marginBottom: 6 }}>
+                  <button
+                    onClick={() => setEditing(rewards.find((x) => x.id === r.id) ?? null)}
+                    style={{ flex: 1, minWidth: 0, fontSize: 15, fontWeight: 700, textAlign: 'left', background: 'none', border: 0, padding: 0, color: 'var(--ink)' }}
+                  >
+                    {r.refund ? `꽝 (${r.refund}P 환급)` : r.name} <span className="muted" style={{ fontSize: 12, fontWeight: 400 }}>✎ 고치기</span>
+                  </button>
+                  <span style={{ fontWeight: 700, fontSize: 16, whiteSpace: 'nowrap' }}>{percent(r.weight, preview)}%</span>
+                </div>
+                <div className="row" style={{ gap: 8, justifyContent: 'flex-end' }}>
+                  <span className="muted" style={{ fontSize: 12, marginRight: 'auto' }}>뽑힐 숫자</span>
                 <button className="btn sm ghost" aria-label={`${r.name} 줄이기`} style={{ padding: '0 10px' }} onClick={() => set(r.id, r.weight - 1)}>−</button>
                 <input
                   type="number"
@@ -72,7 +78,7 @@ export function AdminShop() {
                   style={{ width: 52, height: 36, textAlign: 'center', borderRadius: 10, border: '1.5px solid var(--line-2)', fontSize: 15, background: '#fffdf8' }}
                 />
                 <button className="btn sm ghost" aria-label={`${r.name} 늘리기`} style={{ padding: '0 10px' }} onClick={() => set(r.id, r.weight + 1)}>+</button>
-                <span style={{ width: 54, textAlign: 'right', fontWeight: 700, fontSize: 14 }}>{percent(r.weight, preview)}%</span>
+                </div>
               </div>
             ))}
         </div>
@@ -386,11 +392,25 @@ function CouponManager() {
 
 /** 관리자 홈: 숫자 한눈에 + 다가오는 쿠폰 약속 + 확인할 것 */
 export function AdminApprove({ onGo }: { onGo?: (tab: string) => void }) {
-  const { requests, coupons, resolveCoupon, deleteCoupon, balance, hasWorkout, rewardOf, attendance, streak, gamePlays } = useStore()
+  const store = useStore()
+  const { requests, coupons, resolveCoupon, deleteCoupon, balance, hasWorkout, rewardOf, attendance, streak, resetGame } = store
   const [gifting, setGifting] = useState(false)
+  const [resetting, setResetting] = useState(false)
   const today = todayKey()
   const attendedToday = attendance.some((a) => a.role === 'user' && a.date === today)
-  const playedToday = gamePlays.find((g) => g.date === today)
+  const game = gameStatus(store, today)
+  const playedToday = game.plays[0]
+  const giveAgain = async () => {
+    if (!window.confirm('운동러가 오늘의 게임을 한 번 더 할 수 있게 해줄까요?')) return
+    setResetting(true)
+    try {
+      await resetGame()
+    } catch {
+      /* 안내는 이미 떴어요 */
+    } finally {
+      setResetting(false)
+    }
+  }
   const pending = requests.filter((r) => r.status === 'pending')
   const couponReqs = coupons.filter((c) => c.status === 'requested')
 
@@ -439,6 +459,12 @@ export function AdminApprove({ onGo }: { onGo?: (tab: string) => void }) {
         </span>
         <span className="chip">연속 출석 {streak.count}일</span>
         {playedToday && <span className="chip">🎮 오늘 게임 {playedToday.points ? `+${playedToday.points}P` : playedToday.label}</span>}
+        {game.extra && <span className="chip" style={{ background: 'var(--note)' }}>🎁 한 번 더 줬어요 · 아직 안 함</span>}
+        {playedToday && !game.canPlay && (
+          <button className="chip" onClick={giveAgain} disabled={resetting} style={{ border: 0, cursor: 'pointer', background: 'var(--butter)', fontWeight: 700 }}>
+            {resetting ? '…' : '🎮 한 번 더 주기'}
+          </button>
+        )}
       </div>
 
       {upcoming.length > 0 && (
@@ -544,10 +570,17 @@ function RequestCard({ req }: { req: WorkoutRequest }) {
         ) : (
           <div className="empty small" style={{ padding: 20, background: 'var(--paper)' }}>사진 없이 보냈어요</div>
         )}
-        <div className="hand" style={{ fontSize: 17, padding: '6px 2px 8px' }}>
-          {extra ? `추가 운동 · 운동이 없는 날이라 +${EXTRA_POINTS}P` : plan ? KIND_LABEL[plan.kind] : ''}
-          {!extra && isStrength ?` ${repsOf(plan)}회 × 3세트 · 세트 ${done}/${moveCount * 3}` : ''}
-          {plan?.origin ? ` · ${shortLabel(plan.origin)}에서 옮김` : ''}
+        {/* 운동 이름 한 줄 + 작은 칩 (손글씨가 두 줄로 늘어지지 않게) */}
+        <div style={{ padding: '8px 2px 10px', display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <div className="hand" style={{ fontSize: 20, lineHeight: 1.2 }}>
+            {extra ? '추가 운동' : plan ? KIND_LABEL[plan.kind] : ''}
+            {!extra && isStrength ? ` ${repsOf(plan)}회 × 3세트` : ''}
+          </div>
+          <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+            {extra && <span className="chip">운동 없는 날 · +{EXTRA_POINTS}P</span>}
+            {!extra && isStrength && <span className="chip">세트 {done}/{moveCount * 3}</span>}
+            {plan?.origin && <span className="chip">🔁 {shortLabel(plan.origin)}에서 옮김</span>}
+          </div>
         </div>
       </div>
       {req.memo && (

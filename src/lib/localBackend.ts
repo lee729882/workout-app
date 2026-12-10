@@ -4,7 +4,7 @@ import { BOX_PRICE, EXTRA_POINTS, POINTS_PER_WORKOUT, WEEKLY_BONUS, WEEKLY_GOAL,
 import { QUIZ, pickPrize, quizIndex, type Prize } from '../data/daily'
 import { fromKey, shortLabel, toKey, todayKey, weekStart } from './date'
 import { buildSchedule } from './schedule'
-import { EMPTY, PIN_LENGTH, type Backend, type Data, type GameDetail, type ReqStatus, type Role } from './types'
+import { EMPTY, PIN_LENGTH, gameStatus, type Backend, type Data, type GameDetail, type ReqStatus, type Role } from './types'
 
 const addDays = (key: string, n: number) => {
   const d = fromKey(key)
@@ -170,7 +170,8 @@ export function useLocalBackend(): Backend {
 
     playGame: async (game, choice) => {
       const today = todayKey()
-      if (data.gamePlays.some((g) => g.date === today)) {
+      const status = gameStatus(data, today)
+      if (!status.canPlay) {
         window.alert('오늘 게임은 이미 했어요')
         throw new Error('already played')
       }
@@ -178,7 +179,7 @@ export function useLocalBackend(): Backend {
       let pick: Prize
       let detail: GameDetail
       if (game === 'ox') {
-        const q = QUIZ[quizIndex(today)]
+        const q = QUIZ[(quizIndex(today) + status.plays.length) % QUIZ.length]
         const correct = (choice === 'O') === q.answer
         pick = prizes[correct ? 0 : 1]
         detail = { correct, answer: q.answer ? 'O' : 'X', explain: q.explain }
@@ -197,12 +198,23 @@ export function useLocalBackend(): Backend {
     },
 
     todayQuiz: async () => {
-      const q = QUIZ[quizIndex(todayKey())]
+      const today = todayKey()
+      const q = QUIZ[(quizIndex(today) + gameStatus(data, today).plays.length) % QUIZ.length]
       return { topic: q.topic, question: q.question }
     },
 
     saveDaily: async (nums, games) =>
       setData((d) => ({ ...d, nums: { ...d.nums, ...nums }, games: { ...d.games, ...games } })),
+
+    resetGame: async () => {
+      const today = todayKey()
+      const s = gameStatus(data, today)
+      if (s.plays.length < s.allowed) {
+        window.alert('앗, 운동러가 아직 오늘 게임을 다 안 했어요')
+        throw new Error('not played yet')
+      }
+      setData((d) => ({ ...d, gameResets: { ...d.gameResets, [today]: (d.gameResets[today] ?? 0) + 1 } }))
+    },
 
     requestCoupon: async (id, wantDate) =>
       setData((d) => ({ ...d, coupons: d.coupons.map((c) => (c.id === id ? { ...c, status: 'requested', wantDate } : c)) })),

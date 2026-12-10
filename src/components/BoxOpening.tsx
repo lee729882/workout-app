@@ -219,7 +219,7 @@ export default function BoxOpening(props: {
             >
               <div className="stub" style={{ background: GRADE_COLOR[reward.grade], borderRightColor: '#fff' }}>
                 <span style={{ fontSize: 11 }}>{GRADE_LABEL[reward.grade]}</span>
-                <span className="hand">{reward.stub}</span>
+                <span className="hand" style={reward.stub.length > 3 ? { fontSize: 19 } : undefined}>{reward.stub}</span>
               </div>
               <span className="notch" style={{ top: -8, background: t.bg }} />
               <span className="notch" style={{ bottom: -8, background: t.bg }} />

@@ -139,7 +139,7 @@ export default function WorkoutMode({ plan, onClose, onFinish }: { plan: DayPlan
           <>
             <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 10, textAlign: 'center' }}>
               <div style={{ fontSize: 14, opacity: 0.8 }}>동작 {cur.move + 1} / {moves.length}</div>
-              <div className="hand" style={{ fontSize: 44, lineHeight: 1.1 }}>{move.name}{move.bothSides ? ' (양쪽)' : ''}</div>
+              <div className="hand" style={{ fontSize: move.name.length + (move.bothSides ? 5 : 0) > 9 ? 34 : 44, lineHeight: 1.15, wordBreak: 'keep-all' }}>{move.name}{move.bothSides ? ' (양쪽)' : ''}</div>
               <div className="hand" style={{ fontSize: 64, color: 'var(--butter)', lineHeight: 1 }}>{reps}회</div>
               <div style={{ fontSize: 15 }}>{move.weight}{move.bothSides ? ' · 양쪽 각각' : ''}</div>
               <div style={{ fontSize: 14, opacity: 0.85, lineHeight: 1.6, background: 'rgba(255,248,236,.08)', borderRadius: 14, padding: '12px 14px', textAlign: 'left' }}>
