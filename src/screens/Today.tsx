@@ -4,6 +4,8 @@ import { EXTRA_POINTS, WEEKLY_GOAL } from '../data/rewards'
 import { TIP, repsOf } from '../data/routines'
 import { dow, fromKey, longLabel, shortLabel, todayKey, weekStart } from '../lib/date'
 import RecapCard from '../components/Recap'
+import { AttendanceCard } from '../components/Attendance'
+import { GameCard } from '../components/Games'
 import { weekDays } from '../lib/schedule'
 import { eul } from '../lib/text'
 import { useStore } from '../lib/store'
@@ -11,7 +13,7 @@ import { DayCard, DayHeaderChips, RequestBar } from '../components/DayDetail'
 import InstallBanner from '../components/InstallBanner'
 import PushCard from '../components/PushCard'
 
-export default function Today() {
+export default function Today({ onOpenFree }: { onOpenFree?: () => void }) {
   const { balance, requests, planOn, nextWorkout, whyNot, requestFor, hasWorkout } = useStore()
   const today = todayKey()
   const plan = planOn(today)
@@ -59,6 +61,10 @@ export default function Today() {
 
       <WeekStrip today={today} doneThisWeek={doneThisWeek} />
       {recapMonth && <RecapCard month={recapMonth} />}
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: 8 }}>
+        <AttendanceCard onOpenFree={() => onOpenFree?.()} />
+        <GameCard />
+      </div>
 
       {missed && <QuickMove plan={missed} today={today} title="못 한 운동이 있어요" action="오늘 하기" />}
       {ahead && <QuickMove plan={ahead} today={today} title="오늘 미리 할 수 있어요" action="미리 하기" />}

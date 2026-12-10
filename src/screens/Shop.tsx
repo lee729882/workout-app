@@ -1,5 +1,6 @@
-import { useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import BoxOpening, { type Phase } from '../components/BoxOpening'
+import { GameCard } from '../components/Games'
 import { BOX_PRICE, GRADE_COLOR, GRADE_LABEL, PITY, REWARD_BY_ID, gradeOdds, percent, type Grade, type Reward } from '../data/rewards'
 import { useStore } from '../lib/store'
 
@@ -20,21 +21,27 @@ const previewReward = () => {
   return id ? (REWARD_BY_ID[id] ?? null) : null
 }
 
-export default function Shop({ onGoCoupons }: { onGoCoupons?: () => void }) {
-  const { balance, pity, openBox, shopRewards: rewards } = useStore()
+/** 이미 처리한 "지금 열기" 신호 번호 (상점 화면이 다시 떠도 기억해요) */
+let handledFreeTick = 0
+
+export default function Shop({ onGoCoupons, freeTick = 0 }: { onGoCoupons?: () => void; freeTick?: number }) {
+  const { balance, pity, openBox, shopRewards: rewards, nums } = useStore()
   const [phase, setPhase] = useState<Phase | null>(() => (previewReward() ? 'result' : null))
   const [result, setResult] = useState<Reward | null>(previewReward)
+  const freeBoxes = nums.free_box_count || 0
+  const discounts = nums.box_discount_count || 0
+  const price = discounts > 0 ? Math.max(BOX_PRICE - (nums.box_discount || 0), 0) : BOX_PRICE
 
   const busy = useRef(false)
 
-  const open = async () => {
+  const open = async (useFree = false) => {
     if (busy.current) return
     busy.current = true
     setResult(null)
     setPhase('shake')
     buzz([40, 60, 40, 60, 40, 60, 80])
     try {
-      const [reward] = await Promise.all([openBox(), wait(SHAKE_MS)])
+      const [reward] = await Promise.all([openBox(useFree), wait(SHAKE_MS)])
       if (!reward) {
         setPhase(null)
         return
@@ -58,6 +65,15 @@ export default function Shop({ onGoCoupons }: { onGoCoupons?: () => void }) {
     setResult(null)
   }
 
+  // 출석 보상 "지금 열기"로 들어오면 무료 박스를 바로 열어요 (상점이 새로 떠도 한 번만)
+  useEffect(() => {
+    if (freeTick && freeTick !== handledFreeTick) {
+      handledFreeTick = freeTick
+      open(true)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [freeTick])
+
   return (
     <main className="screen">
       <div className="between">
@@ -65,14 +81,23 @@ export default function Shop({ onGoCoupons }: { onGoCoupons?: () => void }) {
         <span className="chip solid" style={{ background: 'var(--butter)', fontSize: 14 }}>{balance}P</span>
       </div>
 
+      <GameCard />
+
       <div className="card" style={{ background: '#e9d6b4', boxShadow: 'inset 0 0 0 2px #d8c09a', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, paddingTop: 24 }}>
         <span className="tape" style={{ top: -11, left: 18, transform: 'rotate(-8deg)' }} />
         <span className="tape" style={{ top: -11, right: 18, transform: 'rotate(7deg)', background: 'rgba(239,177,181,.8)' }} />
         <GiftBox />
         <div className="hand" style={{ fontSize: 30 }}>두근두근 랜덤박스</div>
-        <div className="small" style={{ color: 'var(--brown)' }}>한 번 여는 데 {BOX_PRICE}P · 꽝이어도 10P는 돌려받아요</div>
-        <button className="btn" style={{ width: '100%', marginTop: 6 }} disabled={balance < BOX_PRICE || !!phase} onClick={open}>
-          {balance < BOX_PRICE ? `${BOX_PRICE - balance}P 더 모으면 열 수 있어요` : `${BOX_PRICE}P로 열어보기`}
+        <div className="small" style={{ color: 'var(--brown)' }}>
+          한 번 여는 데 {discounts > 0 ? <><s>{BOX_PRICE}P</s> <b>{price}P</b> (할인권 {discounts}장)</> : `${BOX_PRICE}P`} · 꽝이어도 10P는 돌려받아요
+        </div>
+        {freeBoxes > 0 && (
+          <button className="btn" style={{ width: '100%', marginTop: 6, background: 'var(--stamp)' }} disabled={!!phase} onClick={() => open(true)}>
+            🎁 무료 박스 열기 ({freeBoxes}개)
+          </button>
+        )}
+        <button className={freeBoxes > 0 ? 'btn ghost' : 'btn'} style={{ width: '100%', marginTop: 6 }} disabled={balance < price || !!phase} onClick={() => open()}>
+          {balance < price ? `${price - balance}P 더 모으면 열 수 있어요` : `${price}P로 열어보기`}
         </button>
       </div>
 
@@ -110,11 +135,11 @@ export default function Shop({ onGoCoupons }: { onGoCoupons?: () => void }) {
         <BoxOpening
           phase={phase}
           reward={result}
-          canAgain={balance >= BOX_PRICE}
+          canAgain={balance >= price}
           onClose={close}
           onAgain={() => {
             close()
-            setTimeout(open, 50)
+            setTimeout(() => open(), 50)
           }}
           onCoupons={() => {
             close()

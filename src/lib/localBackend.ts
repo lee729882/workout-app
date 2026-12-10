@@ -1,9 +1,16 @@
 // 임시 모드: 이 기기의 localStorage 에만 저장해요. (.env 가 없을 때)
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { BOX_PRICE, EXTRA_POINTS, POINTS_PER_WORKOUT, WEEKLY_BONUS, WEEKLY_GOAL, roll } from '../data/rewards'
-import { shortLabel, todayKey, weekStart } from './date'
+import { QUIZ, pickPrize, quizIndex, type Prize } from '../data/daily'
+import { fromKey, shortLabel, toKey, todayKey, weekStart } from './date'
 import { buildSchedule } from './schedule'
-import { EMPTY, PIN_LENGTH, type Backend, type Data, type ReqStatus, type Role } from './types'
+import { EMPTY, PIN_LENGTH, type Backend, type Data, type GameDetail, type ReqStatus, type Role } from './types'
+
+const addDays = (key: string, n: number) => {
+  const d = fromKey(key)
+  d.setDate(d.getDate() + n)
+  return toKey(d)
+}
 
 const DATA_KEY = 'oww.data.v1'
 const ROLE_KEY = 'oww.role'
@@ -33,7 +40,13 @@ export function useLocalBackend(): Backend {
   const [data, setData] = useState<Data>(() => {
     const saved = load<Partial<Data>>(DATA_KEY, {})
     // 관리자가 고친 상품 목록이 있으면 그대로, 없으면 기본 구성
-    return { ...EMPTY, ...saved, rewards: saved.rewards?.length ? saved.rewards : EMPTY.rewards }
+    return {
+      ...EMPTY,
+      ...saved,
+      rewards: saved.rewards?.length ? saved.rewards : EMPTY.rewards,
+      nums: { ...EMPTY.nums, ...saved.nums },
+      games: { ...EMPTY.games, ...saved.games },
+    }
   })
   const [role, setRole] = useState<Role | null>(() => load<Role | null>(ROLE_KEY, null))
 
@@ -90,18 +103,106 @@ export function useLocalBackend(): Backend {
         return { ...d, requests, ledger }
       }),
 
-    openBox: async () => {
-      if (balance < BOX_PRICE) return null
+    openBox: async (useFree = false) => {
+      const n = data.nums
+      if (useFree && !n.free_box_count) return null
+      const discounted = !useFree && n.box_discount_count > 0
+      const price = useFree ? 0 : discounted ? Math.max(BOX_PRICE - n.box_discount, 0) : BOX_PRICE
+      if (balance < price) return null
       const reward = roll(data.pity, data.rewards)
       setData((d) => {
-        const ledger = [...d.ledger, { id: uid(), amount: -BOX_PRICE, reason: '랜덤박스 열기', at: now() }]
+        const ledger = [...d.ledger]
+        if (price > 0) ledger.push({ id: uid(), amount: -price, reason: discounted ? '랜덤박스 열기 (할인권)' : '랜덤박스 열기', at: now() })
         const coupons = [...d.coupons]
         if (reward.refund) ledger.push({ id: uid(), amount: reward.refund, reason: '꽝! 포인트 돌려받기', at: now() })
         else coupons.push({ id: uid(), rewardId: reward.id, status: 'owned', at: now() })
-        return { ...d, ledger, coupons, pity: reward.grade === 'common' ? d.pity + 1 : 0 }
+        const nums = {
+          ...d.nums,
+          free_box_count: d.nums.free_box_count - (useFree ? 1 : 0),
+          box_discount_count: d.nums.box_discount_count - (discounted ? 1 : 0),
+        }
+        return { ...d, ledger, coupons, nums, pity: reward.grade === 'common' ? d.pity + 1 : 0 }
       })
       return reward
     },
+
+    // 서버 check_in 과 같은 규칙
+    checkIn: async () => {
+      if (!role) return null
+      const today = todayKey()
+      if (data.attendance.some((a) => a.date === today && a.role === role)) return { already: true }
+      const n = data.nums
+      const other = role === 'user' ? 'admin' : 'user'
+      const both = data.attendance.some((a) => a.date === today && a.role === other && !a.pass)
+      const ledger = [...data.ledger]
+      const attendance = [...data.attendance, { date: today, role }]
+      let streak = data.streak
+      let pts = 0
+      let free = false
+      let passUsed = false
+      if (role === 'user') {
+        pts = n.attend_points
+        ledger.push({ id: uid(), amount: pts, reason: `출석 ${shortLabel(today)}`, at: now() })
+        const goal = Math.max(n.streak_goal, 1)
+        let before = streak.count
+        let count: number
+        let passMonth = streak.passMonth
+        if (streak.last === addDays(today, -1)) count = streak.count + 1
+        else if (streak.last === addDays(today, -2) && passMonth !== today.slice(0, 7)) {
+          attendance.push({ date: addDays(today, -1), role, pass: true })
+          count = streak.count + 2
+          passMonth = today.slice(0, 7)
+          passUsed = true
+        } else {
+          count = 1
+          before = 0
+        }
+        free = Math.floor(count / goal) > Math.floor(before / goal)
+        streak = { count, last: today, passMonth }
+      }
+      if (both && n.both_attend_bonus > 0) {
+        ledger.push({ id: uid(), amount: n.both_attend_bonus, reason: `둘 다 출석 ${shortLabel(today)}`, at: now() })
+        if (role === 'user') pts += n.both_attend_bonus
+      }
+      setData((d) => ({ ...d, ledger, attendance, streak, nums: { ...d.nums, free_box_count: d.nums.free_box_count + (free ? 1 : 0) } }))
+      return { already: false, points: pts, both, streak: streak.count, free_box: free, pass_used: passUsed }
+    },
+
+    playGame: async (game, choice) => {
+      const today = todayKey()
+      if (data.gamePlays.some((g) => g.date === today)) {
+        window.alert('오늘 게임은 이미 했어요')
+        throw new Error('already played')
+      }
+      const prizes = data.games[game]
+      let pick: Prize
+      let detail: GameDetail
+      if (game === 'ox') {
+        const q = QUIZ[quizIndex(today)]
+        const correct = (choice === 'O') === q.answer
+        pick = prizes[correct ? 0 : 1]
+        detail = { correct, answer: q.answer ? 'O' : 'X', explain: q.explain }
+      } else {
+        const index = pickPrize(prizes)
+        pick = prizes[index]
+        detail = { index }
+      }
+      setData((d) => ({
+        ...d,
+        ledger: pick.points > 0 ? [...d.ledger, { id: uid(), amount: pick.points, reason: `오늘의 게임 ${pick.label}`, at: now() }] : d.ledger,
+        nums: pick.kind === 'discount' ? { ...d.nums, box_discount_count: d.nums.box_discount_count + 1 } : d.nums,
+        gamePlays: [{ date: today, game, label: pick.label, points: pick.points, detail }, ...d.gamePlays],
+      }))
+      return { label: pick.label, points: pick.points, kind: pick.kind, ...detail }
+    },
+
+    todayQuiz: async () => {
+      const q = QUIZ[quizIndex(todayKey())]
+      return { topic: q.topic, question: q.question }
+    },
+
+    saveDaily: async (nums, games) =>
+      setData((d) => ({ ...d, nums: { ...d.nums, ...nums }, games: { ...d.games, ...games } })),
 
     requestCoupon: async (id, wantDate) =>
       setData((d) => ({ ...d, coupons: d.coupons.map((c) => (c.id === id ? { ...c, status: 'requested', wantDate } : c)) })),

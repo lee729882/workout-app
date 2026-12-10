@@ -2,8 +2,22 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import type { Grade, Reward } from '../data/rewards'
+import type { GameId, Prize } from '../data/daily'
 import { ACCOUNT_EMAIL, supabase } from './supabase'
-import { EMPTY, type Backend, type Coupon, type CouponStatus, type Data, type LedgerEntry, type ReqStatus, type Role, type WorkoutRequest } from './types'
+import {
+  EMPTY,
+  type Backend,
+  type CheckInResult,
+  type Coupon,
+  type CouponStatus,
+  type Data,
+  type GameDetail,
+  type GameResult,
+  type LedgerEntry,
+  type ReqStatus,
+  type Role,
+  type WorkoutRequest,
+} from './types'
 
 interface ReqRow { id: string; date: string; memo: string; photo_path: string | null; status: ReqStatus; comment: string | null; created_at: string }
 interface CouponRow { id: string; reward_id: string; status: CouponStatus; want_date: string | null; at: string }
@@ -47,19 +61,26 @@ export function useCloudBackend(): Backend {
 
   const reload = useCallback(async () => {
     if (!session) return
-    const [profile, reqs, ledger, coupons, pity, checks, rewards, moves] = await Promise.all([
+    const [profile, reqs, ledger, coupons, settings, checks, rewards, moves, people, attendance, streak, plays, games] = await Promise.all([
       sb.from('profiles').select('role').eq('id', session.user.id).maybeSingle(),
       sb.from('workout_requests').select('*').order('created_at'),
       sb.from('point_ledger').select('id, amount, reason, at').order('at'),
       sb.from('coupons').select('*').order('at'),
-      sb.from('settings').select('value').eq('key', 'pity_count').maybeSingle(),
+      sb.from('settings').select('key, value'),
       sb.from('day_checks').select('*'),
       // 뺀 상품도 불러와야 예전에 받은 쿠폰 이름이 보여요 (상점에는 active 만)
       sb.from('rewards').select('*').order('weight', { ascending: false }),
       sb.from('workout_moves').select('from_date, to_date'),
+      // 아래는 update-v8.sql 전에는 없어서, 없으면 기본값으로 넘어가요
+      sb.from('profiles').select('id, role'),
+      sb.from('attendance').select('date, user_id, pass'),
+      sb.from('user_streak').select('*').maybeSingle(),
+      sb.from('game_plays').select('*').order('date', { ascending: false }).limit(30),
+      sb.from('game_config').select('*'),
     ])
+    const pity = { data: (settings.data ?? []).find((s) => s.key === 'pity_count') }
     // workout_moves 는 update-v5.sql 전에는 없어서, 없으면 빈 목록으로 넘어가요
-    const err = [profile, reqs, ledger, coupons, pity, checks, rewards].find((r) => r.error)?.error
+    const err = [profile, reqs, ledger, coupons, settings, checks, rewards].find((r) => r.error)?.error
     if (err) {
       console.error(err)
       return
@@ -71,6 +92,7 @@ export function useCloudBackend(): Backend {
     }
     setRole(profile.data.role as Role)
 
+    const roleOf = new Map(((people.data ?? []) as { id: string; role: Role }[]).map((p) => [p.id, p.role]))
     const reqRows = (reqs.data ?? []) as ReqRow[]
     const paths = reqRows.map((r) => r.photo_path).filter((p): p is string => !!p)
     const signed = new Map<string, string>()
@@ -101,6 +123,23 @@ export function useCloudBackend(): Backend {
       checks: Object.fromEntries(((checks.data ?? []) as CheckRow[]).map((c) => [c.date, c.items])),
       rewards: ((rewards.data ?? []) as RewardRow[]).map(rowToReward),
       moves: ((moves.data ?? []) as { from_date: string; to_date: string }[]).map((m) => ({ from: m.from_date, to: m.to_date })),
+      attendance: ((attendance.data ?? []) as { date: string; user_id: string; pass: boolean }[]).map((a) => ({
+        date: a.date,
+        role: (roleOf.get(a.user_id) ?? 'user') as Role,
+        pass: a.pass,
+      })),
+      streak: streak.data
+        ? { count: streak.data.count as number, last: (streak.data.last as string | null) ?? null, passMonth: (streak.data.pass_month as string | null) ?? null }
+        : EMPTY.streak,
+      nums: { ...EMPTY.nums, ...Object.fromEntries((settings.data ?? []).map((s) => [s.key as string, Number(s.value)])) },
+      gamePlays: ((plays.data ?? []) as { date: string; game: GameId; label: string; points: number; detail: GameDetail | null }[]).map((g) => ({
+        date: g.date,
+        game: g.game,
+        label: g.label,
+        points: g.points,
+        detail: g.detail ?? undefined,
+      })),
+      games: { ...EMPTY.games, ...Object.fromEntries(((games.data ?? []) as { game: GameId; prizes: Prize[] }[]).map((g) => [g.game, g.prizes])) },
     })
   }, [sb, session])
 
@@ -180,9 +219,41 @@ export function useCloudBackend(): Backend {
       await rpc('review_request', { req_id: id, approve, note: comment })
     },
 
-    openBox: async () => {
-      const row = (await rpc('open_box')) as RewardRow | null
+    openBox: async (useFree = false) => {
+      const row = (await rpc('open_box', useFree ? { use_free: true } : undefined)) as RewardRow | null
       return row ? rowToReward(row) : null
+    },
+
+    checkIn: async () => {
+      if (!session) return null
+      const { data: out, error } = await sb.rpc('check_in')
+      if (error) {
+        // update-v8.sql 전이면 조용히 넘어가요 (오류 창 없이)
+        console.error(error)
+        return null
+      }
+      await reload()
+      return out as CheckInResult
+    },
+
+    playGame: async (game, choice) => {
+      return (await rpc('play_game', { p_game: game, p_choice: choice ?? null })) as GameResult
+    },
+
+    todayQuiz: async () => {
+      const { data: out, error } = await sb.rpc('today_quiz')
+      if (error) fail(error)
+      return (out as { topic: string; question: string } | null) ?? null
+    },
+
+    saveDaily: async (nums, games) => {
+      const results = await Promise.all([
+        ...Object.entries(nums).map(([key, value]) => sb.from('settings').update({ value }).eq('key', key)),
+        ...Object.entries(games).map(([game, prizes]) => sb.from('game_config').update({ prizes }).eq('game', game)),
+      ])
+      const err = results.find((r) => r.error)?.error
+      if (err) fail(err)
+      await reload()
     },
 
     requestCoupon: async (id, wantDate) => {

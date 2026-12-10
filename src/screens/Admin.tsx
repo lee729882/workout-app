@@ -8,6 +8,7 @@ import { setsDone } from '../lib/checks'
 import { fromKey, longLabel, shortLabel, timeLabel, toKey, todayKey, weekStart } from '../lib/date'
 import { useStore, type CouponStatus, type WorkoutRequest } from '../lib/store'
 import { Ticket } from './Coupons'
+import { DAILY_LABEL, DEFAULT_DAILY, GAME_META, GAME_ORDER, expectedPoints, type DailyKey, type GameId, type Prize } from '../data/daily'
 import { eul } from '../lib/text'
 import { IconTrash } from '../components/Icons'
 import { EXTRA_POINTS, GRADE_COLOR, GRADE_LABEL, POINTS_PER_WORKOUT, WEEKLY_GOAL, percent, type Grade, type Reward } from '../data/rewards'
@@ -98,6 +99,7 @@ export function AdminShop() {
         저장하면 운동러 상점에 바로 반영돼요.{mode === 'local' ? ' (임시 모드: 이 기기에만 저장)' : ''}
       </p>
 
+      <DailySettings />
       <CouponManager />
       {editing && (
         <RewardSheet
@@ -116,6 +118,101 @@ export function AdminShop() {
         />
       )}
     </main>
+  )
+}
+
+/** 관리자: 출석·게임 숫자 */
+function DailySettings() {
+  const { nums, games, saveDaily } = useStore()
+  const keys = Object.keys(DEFAULT_DAILY) as DailyKey[]
+  const [n, setN] = useState<Record<DailyKey, number>>(() => Object.fromEntries(keys.map((k) => [k, nums[k] ?? DEFAULT_DAILY[k]])) as Record<DailyKey, number>)
+  const [g, setG] = useState<Record<GameId, Prize[]>>(() => ({ ...games }))
+  const [busy, setBusy] = useState(false)
+  const [saved, setSaved] = useState(false)
+  const clamp = (v: number) => Math.max(0, Math.min(999, Math.round(v || 0)))
+  const setPrize = (game: GameId, i: number, field: 'points' | 'weight', v: number) => {
+    setSaved(false)
+    setG((cur) => ({ ...cur, [game]: cur[game].map((p, j) => (j === i ? { ...p, [field]: clamp(v) } : p)) }))
+  }
+  const daily = (g.scratch.length ? expectedPoints(g.scratch) : 0) // 스크래치 기준 대략
+  const perDay = n.attend_points + n.both_attend_bonus + daily
+
+  const num = (value: number, onChange: (v: number) => void, label: string) => (
+    <input
+      type="number"
+      inputMode="numeric"
+      aria-label={label}
+      value={value}
+      onChange={(e) => {
+        setSaved(false)
+        onChange(clamp(Number(e.target.value)))
+      }}
+      style={{ width: 56, height: 34, textAlign: 'center', borderRadius: 10, border: '1.5px solid var(--line-2)', fontSize: 14, background: '#fffdf8' }}
+    />
+  )
+
+  return (
+    <>
+      <h2 className="hand" style={{ fontSize: 28, margin: '18px 0 0' }}>출석 · 게임 설정</h2>
+      <p className="muted small" style={{ margin: '-6px 0 0', lineHeight: 1.5 }}>
+        하루 평균 약 <b>{perDay.toFixed(1)}P</b> (출석 + 둘 다 출석 + 게임). 운동 포인트보다 작게 두는 걸 추천해요.
+      </p>
+      <div className="card" style={{ padding: '6px 16px' }}>
+        {keys.map((k) => (
+          <div key={k} className="between" style={{ padding: '8px 0', borderBottom: '1.5px dashed var(--line)' }}>
+            <span style={{ fontSize: 14 }}>{DAILY_LABEL[k]}</span>
+            {num(n[k], (v) => setN((c) => ({ ...c, [k]: k === 'streak_goal' ? Math.max(v, 1) : v })), DAILY_LABEL[k])}
+          </div>
+        ))}
+      </div>
+      {GAME_ORDER.map((game) => (
+        <div key={game} className="card" style={{ padding: '10px 16px' }}>
+          <div className="between">
+            <span style={{ fontWeight: 700 }}>{GAME_META[game].emoji} {GAME_META[game].title}</span>
+            <span className="muted" style={{ fontSize: 12 }}>{game === 'ox' ? '정답/오답 포인트' : `평균 ${expectedPoints(g[game]).toFixed(1)}P`}</span>
+          </div>
+          <div className="row muted" style={{ fontSize: 11, padding: '6px 0 0', gap: 8 }}>
+            <span style={{ flex: 1 }}>{game === 'wheel' ? '칸 (시계 방향)' : '결과'}</span>
+            <span style={{ width: 56, textAlign: 'center' }}>포인트</span>
+            {game !== 'ox' && <span style={{ width: 56, textAlign: 'center' }}>뽑힐 숫자</span>}
+            {game !== 'ox' && <span style={{ width: 44, textAlign: 'right' }}>확률</span>}
+          </div>
+          {g[game].map((p, i) => {
+            const total = g[game].reduce((s, x) => s + x.weight, 0)
+            return (
+              <div key={i} className="row" style={{ padding: '6px 0', gap: 8 }}>
+                <span style={{ flex: 1, fontSize: 14 }}>{p.kind === 'discount' ? '박스 할인권' : p.label}</span>
+                {p.kind === 'discount' ? <span style={{ width: 56, textAlign: 'center' }} className="muted">-</span> : num(p.points, (v) => setPrize(game, i, 'points', v), `${p.label} 포인트`)}
+                {game !== 'ox' && num(p.weight, (v) => setPrize(game, i, 'weight', v), `${p.label} 뽑힐 숫자`)}
+                {game !== 'ox' && <span style={{ width: 44, textAlign: 'right', fontSize: 13, fontWeight: 700 }}>{total ? Math.round((p.weight / total) * 100) : 0}%</span>}
+              </div>
+            )
+          })}
+        </div>
+      ))}
+      <button
+        className="btn"
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true)
+          try {
+            // 숫자만 바뀌니 라벨도 포인트에 맞춰 바꿔요 (예: 3P → 5P)
+            const fixed = Object.fromEntries(
+              GAME_ORDER.map((game) => [game, g[game].map((p) => (game === 'ox' || p.kind ? p : { ...p, label: p.points ? `${p.points}P` : '꽝' }))]),
+            ) as Record<GameId, Prize[]>
+            await saveDaily(n, fixed)
+            setG(fixed)
+            setSaved(true)
+          } catch {
+            /* 오류 창은 저장소에서 */
+          } finally {
+            setBusy(false)
+          }
+        }}
+      >
+        {busy ? '저장 중…' : saved ? '저장했어요 ✓' : '출석 · 게임 설정 저장'}
+      </button>
+    </>
   )
 }
 
@@ -289,9 +386,11 @@ function CouponManager() {
 
 /** 관리자 홈: 숫자 한눈에 + 다가오는 쿠폰 약속 + 확인할 것 */
 export function AdminApprove({ onGo }: { onGo?: (tab: string) => void }) {
-  const { requests, coupons, resolveCoupon, deleteCoupon, balance, hasWorkout, rewardOf } = useStore()
+  const { requests, coupons, resolveCoupon, deleteCoupon, balance, hasWorkout, rewardOf, attendance, streak, gamePlays } = useStore()
   const [gifting, setGifting] = useState(false)
   const today = todayKey()
+  const attendedToday = attendance.some((a) => a.role === 'user' && a.date === today)
+  const playedToday = gamePlays.find((g) => g.date === today)
   const pending = requests.filter((r) => r.status === 'pending')
   const couponReqs = coupons.filter((c) => c.status === 'requested')
 
@@ -332,6 +431,14 @@ export function AdminApprove({ onGo }: { onGo?: (tab: string) => void }) {
           <div className="muted" style={{ fontSize: 11 }}>운동러 포인트</div>
           <div className="hand" style={{ fontSize: 30 }}>{balance}</div>
         </button>
+      </div>
+
+      <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+        <span className="chip solid" style={{ background: attendedToday ? '#e6f0d3' : '#fff', boxShadow: attendedToday ? 'none' : undefined }}>
+          {attendedToday ? '✅ 운동러 오늘 출석' : '⏳ 운동러 아직 출석 전'}
+        </span>
+        <span className="chip">연속 출석 {streak.count}일</span>
+        {playedToday && <span className="chip">🎮 오늘 게임 {playedToday.points ? `+${playedToday.points}P` : playedToday.label}</span>}
       </div>
 
       {upcoming.length > 0 && (
