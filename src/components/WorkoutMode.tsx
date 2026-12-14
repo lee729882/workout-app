@@ -1,14 +1,12 @@
 // 운동 중 모드: 동작 하나씩 보여주고, 세트가 끝나면 휴식 타이머를 돌려요.
-// 순서는 PDF 대로 1세트에 동작 전부 → 2세트 → 3세트. 동작 사이 30초, 세트 사이 1분.
+// 순서는 PDF 대로 1세트에 동작 전부 → 2세트 → 3세트.
+// 쉬는 시간은 날짜마다 달라요 (12/15부터 동작 사이 15초, 세트 사이 45초). 30초 동작은 타이머로 해요.
 import { useEffect, useRef, useState } from 'react'
 import { KIND_LABEL, type DayPlan } from '../data/plan'
-import { movesFor, repsOf, videoUrl } from '../data/routines'
+import { movesFor, repsOf, restFor, videoUrl } from '../data/routines'
 import { SETS, circuit, isSetDone, setKey } from '../lib/checks'
 import { useStore } from '../lib/store'
 import { IconClose, IconPlay } from './Icons'
-
-const REST_MOVE = 30
-const REST_SET = 60
 
 const buzz = (p: number[]) => {
   try {
@@ -39,12 +37,15 @@ export default function WorkoutMode({ plan, onClose, onFinish }: { plan: DayPlan
   const moves = movesFor(plan)
   const reps = repsOf(plan)
   const steps = circuit(moves.length)
+  const rest = restFor(plan)
   const items = checks[plan.date] ?? []
   const firstTodo = steps.findIndex((s) => !isSetDone(items, s.move, s.set))
 
   const [step, setStep] = useState(firstTodo === -1 ? steps.length : firstTodo)
   const [restUntil, setRestUntil] = useState<number | null>(null)
-  const [restTotal, setRestTotal] = useState(REST_MOVE)
+  const [restTotal, setRestTotal] = useState(rest.move)
+  // 30초 동작: 시작을 누르면 끝나는 시각
+  const [workUntil, setWorkUntil] = useState<number | null>(null)
   const [now, setNow] = useState(() => Date.now())
   const started = useRef(Date.now())
   useWakeLock()
@@ -76,17 +77,28 @@ export default function WorkoutMode({ plan, onClose, onFinish }: { plan: DayPlan
   const elapsed = `${minutes}:${String(Math.floor((now - started.current) / 1000) % 60).padStart(2, '0')}`
 
   const doneSet = () => {
+    setWorkUntil(null)
     if (!isSetDone(items, cur.move, cur.set)) toggleCheck(plan.date, setKey(cur.move, cur.set))
     buzz([60])
     if (!next) {
       setStep(steps.length)
       return
     }
-    const long = next.set !== cur.set
-    setRestTotal(long ? REST_SET : REST_MOVE)
-    setRestUntil(Date.now() + (long ? REST_SET : REST_MOVE) * 1000)
+    const secs = next.set !== cur.set ? rest.set : rest.move
+    setRestTotal(secs)
+    setRestUntil(Date.now() + secs * 1000)
     setStep(nextIdx)
   }
+
+  // 30초 동작은 시간이 다 되면 저절로 세트 끝
+  const workLeft = workUntil ? Math.max(0, Math.ceil((workUntil - now) / 1000)) : null
+  useEffect(() => {
+    if (workLeft === 0) {
+      buzz([200, 100, 200])
+      doneSet()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [workLeft])
   const ring = 2 * Math.PI * 104
   const progress = Math.round((Math.min(step, steps.length) / steps.length) * 100)
 
@@ -126,10 +138,10 @@ export default function WorkoutMode({ plan, onClose, onFinish }: { plan: DayPlan
               </svg>
               <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }} role="timer" aria-live="off">
                 <span className="hand" style={{ fontSize: 76, lineHeight: 1 }}>{left}</span>
-                <span style={{ fontSize: 13, opacity: 0.8 }}>초 남음 · {restTotal === REST_SET ? '세트 사이 1분' : '동작 사이 30초'}</span>
+                <span style={{ fontSize: 13, opacity: 0.8 }}>초 남음 · {restTotal === rest.set ? `세트 사이 ${rest.set}초` : `동작 사이 ${rest.move}초`}</span>
               </div>
             </div>
-            <NextCard name={move.name} both={move.bothSides} reps={reps} weight={move.weight} tip={move.tip} label={`다음: ${cur.set + 1}세트`} />
+            <NextCard name={move.name} both={move.bothSides} amount={move.secs ? `${move.secs}초` : `${reps}회`} weight={move.weight} tip={move.tip} label={`다음: ${cur.set + 1}세트`} />
             <div className="row" style={{ marginTop: 'auto' }}>
               <button className="btn" style={{ flex: 1, background: 'rgba(255,248,236,.12)' }} onClick={() => setRestUntil((t) => (t ?? Date.now()) + 10000)}>+10초</button>
               <button className="btn" style={{ flex: 2, background: 'var(--butter)', color: 'var(--ink)' }} onClick={() => setRestUntil(null)}>바로 시작</button>
@@ -140,7 +152,10 @@ export default function WorkoutMode({ plan, onClose, onFinish }: { plan: DayPlan
             <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 10, textAlign: 'center' }}>
               <div style={{ fontSize: 14, opacity: 0.8 }}>동작 {cur.move + 1} / {moves.length}</div>
               <div className="hand" style={{ fontSize: move.name.length + (move.bothSides ? 5 : 0) > 9 ? 34 : 44, lineHeight: 1.15, wordBreak: 'keep-all' }}>{move.name}{move.bothSides ? ' (양쪽)' : ''}</div>
-              <div className="hand" style={{ fontSize: 64, color: 'var(--butter)', lineHeight: 1 }}>{reps}회</div>
+              <div className="hand" style={{ fontSize: 64, color: 'var(--butter)', lineHeight: 1 }} role={workLeft !== null ? 'timer' : undefined}>
+                {move.secs ? `${workLeft ?? move.secs}초` : `${reps}회`}
+              </div>
+              {move.secs && <div style={{ fontSize: 13, opacity: 0.8 }}>{workLeft !== null ? '멈추지 말고 계속!' : '시작을 누르면 30초를 세어줘요'}</div>}
               <div style={{ fontSize: 15 }}>{move.weight}{move.bothSides ? ' · 양쪽 각각' : ''}</div>
               <div style={{ fontSize: 14, opacity: 0.85, lineHeight: 1.6, background: 'rgba(255,248,236,.08)', borderRadius: 14, padding: '12px 14px', textAlign: 'left' }}>
                 {move.tip}
@@ -151,9 +166,15 @@ export default function WorkoutMode({ plan, onClose, onFinish }: { plan: DayPlan
                 </div>
               </div>
             </div>
-            <button className="btn" style={{ background: 'var(--butter)', color: 'var(--ink)', minHeight: 64, fontSize: 19 }} onClick={doneSet}>
-              {next ? '세트 끝! 쉬기' : '마지막 세트 끝!'}
-            </button>
+            {move.secs && workLeft === null ? (
+              <button className="btn" style={{ background: 'var(--butter)', color: 'var(--ink)', minHeight: 64, fontSize: 19 }} onClick={() => setWorkUntil(Date.now() + move.secs! * 1000)}>
+                ⏱ {move.secs}초 시작
+              </button>
+            ) : (
+              <button className="btn" style={{ background: 'var(--butter)', color: 'var(--ink)', minHeight: 64, fontSize: 19 }} onClick={doneSet}>
+                {workLeft !== null ? '여기까지 할게요' : next ? '세트 끝! 쉬기' : '마지막 세트 끝!'}
+              </button>
+            )}
             {next && <div style={{ textAlign: 'center', fontSize: 12, opacity: 0.7 }}>다음: {moves[next.move].name} · {next.set + 1}세트</div>}
           </>
         )}
@@ -162,13 +183,13 @@ export default function WorkoutMode({ plan, onClose, onFinish }: { plan: DayPlan
   )
 }
 
-function NextCard(p: { name: string; both?: boolean; reps: number; weight: string; tip: string; label: string }) {
+function NextCard(p: { name: string; both?: boolean; amount: string; weight: string; tip: string; label: string }) {
   return (
     <div style={{ background: 'rgba(255,248,236,.08)', borderRadius: 16, padding: '14px 16px' }}>
       <div style={{ fontSize: 12, opacity: 0.7 }}>{p.label}</div>
       <div className="between">
         <span className="hand" style={{ fontSize: 26 }}>{p.name}{p.both ? ' (양쪽)' : ''}</span>
-        <span style={{ fontSize: 14, whiteSpace: 'nowrap' }}>{p.reps}회 · {p.weight}</span>
+        <span style={{ fontSize: 14, whiteSpace: 'nowrap' }}>{p.amount} · {p.weight}</span>
       </div>
       <div style={{ fontSize: 12, opacity: 0.8, lineHeight: 1.5 }}>{p.tip}</div>
     </div>

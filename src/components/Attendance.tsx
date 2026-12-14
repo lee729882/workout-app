@@ -139,9 +139,34 @@ function Dots({ pos, goal }: { pos: number; goal: number }) {
 }
 
 /** 오늘 화면의 도장판 카드 → 누르면 도장판 */
-export function AttendanceCard({ onOpenFree }: { onOpenFree: () => void }) {
+export function AttendanceCard({ onOpenFree, compact = false }: { onOpenFree: () => void; compact?: boolean }) {
   const b = useBoard()
   const [open, setOpen] = useState(false)
+  const bar = (
+    <span aria-hidden="true" style={{ display: 'grid', gridTemplateColumns: `repeat(${b.goal}, minmax(0, 1fr))`, gap: 3 }}>
+      {Array.from({ length: b.goal }, (_, i) => (
+        <span key={i} style={{ height: 6, borderRadius: 3, background: i < b.pos ? 'var(--stamp)' : 'var(--paper-2)' }} />
+      ))}
+    </span>
+  )
+  if (compact) {
+    // 반 칸짜리: 제목·칸수 / 막대 / 한 줄 안내
+    return (
+      <>
+        <button className="card" onClick={() => setOpen(true)} style={{ border: 0, textAlign: 'left', padding: '12px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 7 }}>
+          <span className="between" style={{ gap: 6 }}>
+            <span style={{ fontWeight: 700, fontSize: 14, whiteSpace: 'nowrap' }}>📅 출석</span>
+            <span className="chip solid" style={{ background: 'var(--butter)', fontSize: 12, padding: '1px 7px' }}>{b.pos}/{b.goal}</span>
+          </span>
+          {bar}
+          <span className="muted" style={{ fontSize: 12, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            {b.freeBoxes ? `🎁 무료 박스 ${b.freeBoxes}개` : b.pos === b.goal ? '도장판 완성!' : b.pos ? `${b.goal - b.pos}일 더 → 무료 박스` : '오늘부터 다시 모아요'}
+          </span>
+        </button>
+        {open && <AttendanceSheet onClose={() => setOpen(false)} onOpenFree={onOpenFree} />}
+      </>
+    )
+  }
   return (
     <>
       <button className="card row" onClick={() => setOpen(true)} style={{ border: 0, gap: 12, textAlign: 'left', padding: '12px 14px' }}>
@@ -152,11 +177,7 @@ export function AttendanceCard({ onOpenFree }: { onOpenFree: () => void }) {
             <span className="chip solid" style={{ background: 'var(--butter)', fontSize: 12, padding: '2px 8px' }}>{b.pos} / {b.goal}</span>
           </span>
           {/* 칸 막대: 동그라미 대신 얇은 막대라 좁은 화면에서도 글자를 밀어내지 않아요 */}
-          <span aria-hidden="true" style={{ display: 'grid', gridTemplateColumns: `repeat(${b.goal}, minmax(0, 1fr))`, gap: 3 }}>
-            {Array.from({ length: b.goal }, (_, i) => (
-              <span key={i} style={{ height: 6, borderRadius: 3, background: i < b.pos ? 'var(--stamp)' : 'var(--paper-2)' }} />
-            ))}
-          </span>
+          {bar}
           <span className="muted" style={{ fontSize: 12 }}>
             {b.freeBoxes
               ? `🎁 무료 박스 ${b.freeBoxes}개 있어요!`

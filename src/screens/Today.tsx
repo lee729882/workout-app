@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { KIND_LABEL, KIND_SHORT, PLAN_BY_DATE, isWorkout, type DayPlan } from '../data/plan'
 import { EXTRA_POINTS, WEEKLY_GOAL } from '../data/rewards'
-import { TIP, repsOf } from '../data/routines'
+import { isHard, repsOf, tipFor } from '../data/routines'
 import { dow, fromKey, longLabel, shortLabel, todayKey, weekStart } from '../lib/date'
 import RecapCard from '../components/Recap'
 import { AttendanceCard } from '../components/Attendance'
@@ -37,7 +37,10 @@ export default function Today({ onOpenFree }: { onOpenFree?: () => void }) {
   const headline = !plan
     ? '오늘은 계획이 없어요'
     : isWorkout(plan.kind)
-      ? `오늘은 ${KIND_LABEL[plan.kind]} 데이!`
+      ? // 긴 이름(런닝머신, 상체+걷기)은 '데이'를 빼서 한 줄에 들어가게
+        KIND_LABEL[plan.kind].length <= 3
+        ? `오늘은 ${KIND_LABEL[plan.kind]} 데이!`
+        : `오늘은 ${KIND_LABEL[plan.kind]}!`
       : plan.movedTo
         ? '오늘 운동은 옮겼어요'
         : plan.kind === 'recovery'
@@ -48,22 +51,21 @@ export default function Today({ onOpenFree }: { onOpenFree?: () => void }) {
     <main className="screen">
       <InstallBanner />
       <PushCard who="user" />
-      <div className="between" style={{ alignItems: 'flex-start' }}>
-        <div>
-          <div className="muted small">{longLabel(today)}</div>
-          <h1 className="title" style={{ fontSize: 34, marginTop: 4 }}>{headline}</h1>
+      {/* 날짜·포인트 한 줄, 제목은 화면 너비를 다 써서 한 줄로 */}
+      <div>
+        <div className="between">
+          <span className="muted small">{longLabel(today)}</span>
+          <span className="chip solid" style={{ background: 'var(--butter)', fontSize: 14 }}>{balance}P</span>
         </div>
-        <div style={{ width: 66, height: 66, flex: 'none', borderRadius: '50%', background: 'var(--butter)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', transform: 'rotate(8deg)', boxShadow: '0 4px 0 #d9b551' }}>
-          <span style={{ fontSize: 11 }}>포인트</span>
-          <span className="hand" style={{ fontSize: 24, lineHeight: 1 }}>{balance}P</span>
-        </div>
+        <h1 className="title" style={{ fontSize: 34, marginTop: 2 }}>{headline}</h1>
       </div>
 
       <WeekStrip today={today} doneThisWeek={doneThisWeek} />
       {recapMonth && <RecapCard month={recapMonth} />}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: 8 }}>
-        <AttendanceCard onOpenFree={() => onOpenFree?.()} />
-        <GameCard />
+      {/* 출석·게임은 반반 작은 칸으로 (세로 길이 줄이기) */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 10 }}>
+        <AttendanceCard compact onOpenFree={() => onOpenFree?.()} />
+        <GameCard compact />
       </div>
 
       {missed && <QuickMove plan={missed} today={today} title="못 한 운동이 있어요" action="오늘 하기" />}
@@ -72,10 +74,16 @@ export default function Today({ onOpenFree }: { onOpenFree?: () => void }) {
       {plan ? (
         <>
           <DayHeaderChips plan={plan} />
-          <DayCard plan={plan} />
-          {plan.note && <div className="note">📌 {plan.note}</div>}
-          {isWorkout(plan.kind) && !plan.note && <div className="note">{TIP}</div>}
+          {/* 운동 시작·완료 버튼을 동작 목록 위에: 스크롤 안 해도 바로 누를 수 있게 */}
           <RequestBar plan={plan} today={today} />
+          <DayCard plan={plan} />
+          {/* 메모와 팁은 쪽지 하나로 (강도 올린 날은 안전 안내가 꼭 보이게) */}
+          {(plan.note || isWorkout(plan.kind)) && (
+            <div className="note" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+              {plan.note && <span>📌 {plan.note}</span>}
+              {isWorkout(plan.kind) && (!plan.note || isHard(plan)) && <span>{tipFor(plan)}</span>}
+            </div>
+          )}
         </>
       ) : (
         <div className="card empty">관리자가 새 달 계획을 넣으면 여기에 나와요.</div>

@@ -33,6 +33,7 @@ export default function Shop({ onGoCoupons, freeTick = 0 }: { onGoCoupons?: () =
   const price = discounts > 0 ? Math.max(BOX_PRICE - (nums.box_discount || 0), 0) : BOX_PRICE
 
   const busy = useRef(false)
+  const [showOdds, setShowOdds] = useState(false)
 
   const open = async (useFree = false) => {
     if (busy.current) return
@@ -117,8 +118,24 @@ export default function Shop({ onGoCoupons, freeTick = 0 }: { onGoCoupons?: () =
         </div>
       </div>
 
+      {/* 확률표는 접어 두고 등급별 합계만 (펼치면 상품별 확률) */}
       <div className="card" style={{ padding: '6px 16px' }}>
-        {(['legend', 'rare', 'common'] as Grade[]).map((g) => (
+        <button
+          className="between"
+          onClick={() => setShowOdds((v) => !v)}
+          aria-expanded={showOdds}
+          style={{ width: '100%', background: 'none', border: 0, padding: '10px 0', gap: 8, borderBottom: showOdds ? '1.5px dashed var(--line)' : 0 }}
+        >
+          <span className="row" style={{ gap: 5, minWidth: 0 }}>
+            {(['legend', 'rare', 'common'] as Grade[]).map((g) => (
+              <span key={g} className="chip solid" style={{ background: GRADE_COLOR[g], padding: '3px 8px' }}>
+                {GRADE_LABEL[g]} {gradeOdds(g, rewards)}%
+              </span>
+            ))}
+          </span>
+          <span className="muted" style={{ fontSize: 12, whiteSpace: 'nowrap' }}>{showOdds ? '접기 ▴' : '상품 ▾'}</span>
+        </button>
+        {showOdds && (['legend', 'rare', 'common'] as Grade[]).map((g) => (
           <div key={g} style={{ padding: '10px 0', borderBottom: g !== 'common' ? '1.5px dashed var(--line)' : 0 }}>
             <span className="chip solid" style={{ background: GRADE_COLOR[g] }}>
               {GRADE_LABEL[g]} {gradeOdds(g, rewards)}%

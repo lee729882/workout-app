@@ -7,6 +7,8 @@ export interface Move {
   /** 유튜브 검색어 */
   video: string
   bothSides?: boolean
+  /** 횟수 대신 시간(초) 동안 하는 동작 (심박 올리는 동작) */
+  secs?: number
 }
 
 export const UPPER: Move[] = [
@@ -39,6 +41,42 @@ export const LOWER_EXTRA: Move[] = [
 /** 이 날짜부터 동작을 늘려요 (그 전 기록은 그대로) */
 export const EXTRA_FROM = '2026-11-26'
 
+// 평균 심박이 100~110 이라 너무 가벼웠어요. 이 날짜부터는 강도를 올려요.
+// - 온몸을 쓰는 동작(스쿼트 투 프레스, 고블릿 스쿼트)과 30초 심박 동작을 섞고
+// - 동작 사이 15초, 바퀴 사이 45초만 쉬어요 (전에는 30초 / 1분)
+// 목표: 운동하는 동안 평균 심박 120~140
+export const HARD_FROM = '2026-12-15'
+
+const byName = (list: Move[], name: string) => list.find((m) => m.name === name)!
+
+export const UPPER_HARD: Move[] = [
+  { name: '스쿼트 투 프레스', weight: '2kg 양손', tip: '아령을 어깨 앞에 들고 스쿼트로 앉았다가, 일어나는 힘으로 머리 위까지 쭉 밀어 올리기. 앉기와 밀기를 한 동작처럼 이어서. 온몸을 써서 심박이 확 올라가요.', video: '덤벨 스러스터 자세 초보' },
+  byName(UPPER, '아령 로우'),
+  byName(UPPER_EXTRA, '무릎 대고 푸쉬업'),
+  { name: '마운틴 클라이머', weight: '맨몸', secs: 30, tip: '팔을 펴고 엎드려 버티는 자세에서 무릎을 가슴 쪽으로 번갈아 빠르게 당기기. 엉덩이가 들리지 않게. 힘들면 천천히 걷듯이 해도 멈추지만 않으면 OK.', video: '마운틴 클라이머 자세 초보' },
+  byName(UPPER, '머리 위로 팔 펴기'),
+  byName(UPPER, '아령 숄더 프레스'),
+  byName(UPPER, '킥백'),
+  { name: '제자리 무릎 올리기', weight: '맨몸', secs: 30, tip: '제자리에서 무릎을 배꼽 높이까지 번갈아 빠르게 올리고 팔도 힘차게 흔들기. 뛰지 않으니 층간소음 걱정 없어요.', video: '하이니즈 저충격 홈트' },
+]
+
+export const LOWER_HARD: Move[] = [
+  { name: '고블릿 스쿼트', weight: '2kg 1개', tip: '아령 하나를 가슴 앞에 세로로 들고 스쿼트. 팔꿈치가 무릎 안쪽을 스치도록 깊게 앉고, 뒤꿈치로 밀고 일어나기.', video: '고블릿 스쿼트 자세 초보' },
+  { ...byName(LOWER, '뒤로 런지'), weight: '2kg 양손' },
+  { name: '스케이터', weight: '맨몸', secs: 30, tip: '옆으로 크게 한 발씩 옮기며 스케이트 타듯 좌우로. 뒷발은 바닥에 살짝 대기만. 소음이 걱정되면 점프 없이 큰 사이드 스텝으로.', video: '스케이터 운동 저충격' },
+  { name: '한 발 글루트 브릿지', weight: '맨몸', bothSides: true, tip: '누워서 한쪽 다리는 쭉 펴서 들고, 바닥에 둔 발 뒤꿈치로 밀어 엉덩이 올리기. 위에서 1초 조이고 골반이 기울지 않게.', video: '싱글 레그 글루트 브릿지 자세' },
+  { ...byName(LOWER_EXTRA, '스모 스쿼트'), weight: '2kg 1개' },
+  byName(UPPER_HARD, '마운틴 클라이머'),
+  { name: '사이드 런지', weight: '맨몸', bothSides: true, tip: '발을 넓게 벌리고 한쪽 무릎을 굽히며 엉덩이를 뒤로 빼서 앉기. 반대쪽 다리는 쭉 펴고, 굽힌 발로 밀어 돌아오기.', video: '사이드 런지 자세 초보' },
+  { name: '버피 (점프 없이)', weight: '맨몸', secs: 30, tip: '서서 손을 바닥에 → 한 발씩 뒤로 빼서 엎드려 버티기 → 한 발씩 다시 앞으로 → 일어서기. 30초 동안 할 수 있는 만큼만.', video: '점프 없는 버피 초보' },
+]
+
+/** 강도 올린 날인지 (옮긴 운동은 원래 날짜 기준) */
+export const isHard = (plan: DayPlan) => (plan.origin ?? plan.date) >= HARD_FROM
+
+/** 쉬는 시간(초): 동작 사이 / 바퀴 사이 */
+export const restFor = (plan: DayPlan) => (isHard(plan) ? { move: 15, set: 45 } : { move: 30, set: 60 })
+
 /** 기간별 횟수: 11/25~12/13 10회, 12/14~12/23 11회, 12/24~ 12회 */
 export function repsFor(date: string): number {
   if (date <= '2026-12-13') return 10
@@ -50,6 +88,14 @@ export function repsFor(date: string): number {
 export const repsOf = (plan: DayPlan) => repsFor(plan.origin ?? plan.date)
 
 export function movesFor(plan: DayPlan): Move[] {
+  if (isHard(plan)) {
+    // 걷기도 하는 날은 런닝머신이 심박을 올려주니 30초 동작은 빼요
+    if (plan.kind === 'upper') return UPPER_HARD
+    if (plan.kind === 'lower') return LOWER_HARD
+    if (plan.kind === 'upperWalk') return UPPER_HARD.filter((m) => !m.secs)
+    if (plan.kind === 'lowerWalk') return LOWER_HARD.filter((m) => !m.secs)
+    return []
+  }
   const more = (plan.origin ?? plan.date) >= EXTRA_FROM
   if (plan.kind === 'upper') return more ? [...UPPER, ...UPPER_EXTRA] : UPPER
   if (plan.kind === 'lower') return more ? [...LOWER, ...LOWER_EXTRA] : LOWER
@@ -61,3 +107,8 @@ export function movesFor(plan: DayPlan): Move[] {
 export const videoUrl = (q: string) => `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}`
 
 export const TIP = '"이게 끝이야?" 싶을 만큼만! 땀이 살짝 나면 충분해요.'
+
+export const tipFor = (plan: DayPlan) =>
+  isHard(plan)
+    ? '숨이 차서 말이 짧게 끊길 정도가 딱 좋아요 (심박 120~140). 어지럽거나 가슴이 아프면 바로 멈춰요!'
+    : TIP

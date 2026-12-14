@@ -565,11 +565,8 @@ function RequestCard({ req }: { req: WorkoutRequest }) {
         </button>
       </div>
       <div style={{ background: '#fff', padding: '8px 8px 0', boxShadow: '0 0 0 1.5px #efe4d2', transform: 'rotate(-1deg)' }}>
-        {req.photo ? (
-          <img src={req.photo} alt="인증 사진" style={{ display: 'block', width: '100%', maxHeight: 260, objectFit: 'cover' }} />
-        ) : (
-          <div className="empty small" style={{ padding: 20, background: 'var(--paper)' }}>사진 없이 보냈어요</div>
-        )}
+        {/* 사진이 없으면 빈 상자 대신 아래 칩 하나로 알려줘요 */}
+        {req.photo && <img src={req.photo} alt="인증 사진" style={{ display: 'block', width: '100%', maxHeight: 260, objectFit: 'cover' }} />}
         {/* 운동 이름 한 줄 + 작은 칩 (손글씨가 두 줄로 늘어지지 않게) */}
         <div style={{ padding: '8px 2px 10px', display: 'flex', flexDirection: 'column', gap: 6 }}>
           <div className="hand" style={{ fontSize: 20, lineHeight: 1.2 }}>
@@ -580,6 +577,7 @@ function RequestCard({ req }: { req: WorkoutRequest }) {
             {extra && <span className="chip">운동 없는 날 · +{EXTRA_POINTS}P</span>}
             {!extra && isStrength && <span className="chip">세트 {done}/{moveCount * 3}</span>}
             {plan?.origin && <span className="chip">🔁 {shortLabel(plan.origin)}에서 옮김</span>}
+            {!req.photo && <span className="chip">📷 사진 없음</span>}
           </div>
         </div>
       </div>

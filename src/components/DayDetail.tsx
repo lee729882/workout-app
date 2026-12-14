@@ -2,7 +2,7 @@
 import { useRef, useState } from 'react'
 import { KIND_LABEL, SHIFT_COLOR, isWorkout, type DayPlan } from '../data/plan'
 import { EXTRA_POINTS, POINTS_PER_WORKOUT } from '../data/rewards'
-import { movesFor, repsOf, videoUrl } from '../data/routines'
+import { isHard, movesFor, repsOf, restFor, videoUrl, type Move } from '../data/routines'
 import { isSetDone, setKey, setsDone } from '../lib/checks'
 import { shortLabel } from '../lib/date'
 import { weekDays } from '../lib/schedule'
@@ -10,6 +10,12 @@ import { shrinkPhoto, useStore } from '../lib/store'
 import { IconCamera, IconCheck, IconClose, IconPlay } from './Icons'
 import MoveSheet from './MoveSheet'
 import WorkoutMode from './WorkoutMode'
+
+/** 동작 이름 옆 작은 글씨: 30초 동작은 시간, 아니면 무게(맨몸이면 생략)와 양쪽 */
+function moveMeta(m: Move) {
+  if (m.secs) return `⏱ ${m.secs}초`
+  return [m.weight !== '맨몸' && m.weight, m.bothSides && '양쪽'].filter(Boolean).join(' · ')
+}
 
 export function DayCard({ plan }: { plan: DayPlan }) {
   const { checks, toggleCheck, moveWorkout } = useStore()
@@ -54,7 +60,7 @@ export function DayCard({ plan }: { plan: DayPlan }) {
       {moves.length > 0 && (
         <div className="between muted" style={{ fontSize: 12, marginTop: 2, marginBottom: 4 }}>
           <span><b style={{ color: 'var(--ink)', fontSize: 14 }}>{reps}회 × 3세트</b></span>
-          <span>세트를 눌러 채워요</span>
+          <span>{isHard(plan) ? `쉬기 ${restFor(plan).move}초 · 세트 사이 ${restFor(plan).set}초` : '세트를 눌러 채워요'}</span>
         </div>
       )}
 
@@ -63,13 +69,10 @@ export function DayCard({ plan }: { plan: DayPlan }) {
         return (
           <div key={m.name}>
             <div className="move">
-              {/* 동작 이름 한 줄 + 무게·양쪽은 작은 둘째 줄 (모든 동작이 같은 모양) */}
+              {/* 한 줄: 이름 + 작은 글씨(무게·양쪽·시간). 누르면 자세 설명이 펼쳐져요 */}
               <button className={`move-name${done ? ' done' : ''}`} onClick={() => setOpen(open === i ? null : i)} aria-expanded={open === i}>
-                <span style={{ display: 'block', lineHeight: 1.3 }}>{m.name}</span>
-                <span className="muted" style={{ display: 'block', fontSize: 12, marginTop: 1, textDecoration: 'none' }}>
-                  {m.weight}
-                  {m.bothSides ? ' · 양쪽 각각' : ''} · 자세 보기 ›
-                </span>
+                <span>{m.name}</span>
+                <span className="muted move-meta">{moveMeta(m)} ›</span>
               </button>
               <span className="row" style={{ gap: 5 }}>
                 {[0, 1, 2].map((s) => {
@@ -91,7 +94,8 @@ export function DayCard({ plan }: { plan: DayPlan }) {
             </div>
             {open === i && (
               <div className="small" style={{ background: 'var(--paper)', borderRadius: 10, padding: '10px 12px', margin: '0 0 8px', lineHeight: 1.5 }}>
-                {m.tip}
+                <b>{m.secs ? `${m.secs}초 동안` : `${reps}회`} · {m.weight}{m.bothSides ? ' · 양쪽 각각' : ''}</b>
+                <div>{m.tip}</div>
                 <div style={{ marginTop: 6 }}>
                   <a href={videoUrl(m.video)} target="_blank" rel="noreferrer" className="row" style={{ gap: 4, display: 'inline-flex' }}>
                     <IconPlay size={14} /> 자세 영상 보기
@@ -177,6 +181,7 @@ export function RequestBar({ plan, today }: { plan: DayPlan; today: string }) {
     )
   }
 
+  const hasMoves = movesFor(plan).length > 0
   // 같은 주에 옮길 수 있는 날이 하나라도 있을 때만 버튼을 보여줘요
   const canMove = weekDays(plan.origin ?? plan.date).some((d) => d !== plan.date && !whyNot(plan, d, today))
 
@@ -190,19 +195,26 @@ export function RequestBar({ plan, today }: { plan: DayPlan; today: string }) {
       {plan.date > today ? (
         <p className="muted small" style={{ textAlign: 'center', margin: 0 }}>그날이 되면 완료 요청을 보낼 수 있어요</p>
       ) : (
-        <>
-          {movesFor(plan).length > 0 && (
-            <button className="btn" style={{ background: 'var(--stamp)' }} onClick={() => setWorking(true)}>
-              ▶ 운동 시작 (휴식 타이머)
+        hasMoves && (
+          <button className="btn" style={{ background: 'var(--stamp)' }} onClick={() => setWorking(true)}>
+            ▶ 운동 시작 (휴식 타이머)
+          </button>
+        )
+      )}
+      {/* 확인 요청 · 날짜 옮기기는 한 줄에 나란히 (세로로 길어지지 않게) */}
+      {(plan.date <= today || canMove) && (
+        <div className="row" style={{ gap: 8 }}>
+          {plan.date <= today && (
+            <button className={hasMoves ? 'btn ghost' : 'btn'} style={{ flex: 1, minHeight: 50, fontSize: 15, padding: '0 10px' }} onClick={() => setSheet(true)}>
+              ✅ 다 했어요
             </button>
           )}
-          <button className={movesFor(plan).length > 0 ? 'btn ghost' : 'btn'} onClick={() => setSheet(true)}>다 했어요! 확인 요청</button>
-        </>
-      )}
-      {canMove && (
-        <button className="btn ghost" style={{ minHeight: 46, fontSize: 15 }} onClick={() => setMoving(true)}>
-          🔁 날짜 옮기기{plan.date < today ? ' (못 한 운동 다른 날 하기)' : ''}
-        </button>
+          {canMove && (
+            <button className="btn ghost" style={{ flex: 1, minHeight: 50, fontSize: 15, padding: '0 10px' }} onClick={() => setMoving(true)}>
+              🔁 {plan.date < today ? '다른 날 하기' : '날짜 옮기기'}
+            </button>
+          )}
+        </div>
       )}
       {sheet && <RequestSheet plan={plan} onClose={() => setSheet(false)} />}
       {moving && <MoveSheet plan={plan} today={today} onClose={() => setMoving(false)} />}

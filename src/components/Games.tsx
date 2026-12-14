@@ -16,11 +16,31 @@ const buzz = (p: number[]) => {
 }
 
 /** 오늘 화면·상점에 붙는 카드 */
-export function GameCard() {
+export function GameCard({ compact = false }: { compact?: boolean }) {
   const store = useStore()
   const [open, setOpen] = useState(false)
   const { plays, canPlay, extra } = gameStatus(store, todayKey())
   const played = canPlay ? undefined : plays[0]
+  if (compact) {
+    // 반 칸짜리: 제목·상태 / 한 줄 안내
+    return (
+      <>
+        <button className="card" onClick={() => setOpen(true)} style={{ border: 0, textAlign: 'left', padding: '12px', display: 'flex', flexDirection: 'column', gap: 7 }}>
+          <span className="between" style={{ gap: 6 }}>
+            <span style={{ fontWeight: 700, fontSize: 14, whiteSpace: 'nowrap' }}>🎮 게임</span>
+            <span className="chip solid" style={{ background: played ? '#e6f0d3' : 'var(--butter)', fontSize: 12, padding: '1px 7px' }}>{played ? '완료' : '하러 가기'}</span>
+          </span>
+          <span style={{ fontSize: 13, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            {played ? (played.points ? `+${played.points}P 받았어요` : played.label) : extra ? '🎁 한 판 더!' : '오늘 아직 안 했어요'}
+          </span>
+          <span className="muted" style={{ fontSize: 12, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            {played ? GAME_META[played.game].title : '하루 1번'}
+          </span>
+        </button>
+        {open && <GamesSheet onClose={() => setOpen(false)} />}
+      </>
+    )
+  }
   return (
     <>
       <button className="card row" onClick={() => setOpen(true)} style={{ border: 0, gap: 12, textAlign: 'left', padding: '12px 14px' }}>
