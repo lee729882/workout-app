@@ -1,10 +1,10 @@
 // 운동 중 모드: 동작 하나씩 보여주고, 세트가 끝나면 휴식 타이머를 돌려요.
-// 순서는 PDF 대로 1세트에 동작 전부 → 2세트 → 3세트.
-// 쉬는 시간은 날짜마다 달라요 (12/15부터 동작 사이 15초, 세트 사이 45초). 30초 동작은 타이머로 해요.
+// 순서는 한 동작을 3세트 다 하고 다음 동작으로.
+// 쉬는 시간은 날짜마다 달라요 (12/15부터 세트 사이 20초, 다음 동작으로 넘어갈 때 30초). 30초 동작은 타이머로 해요.
 import { useEffect, useRef, useState } from 'react'
 import { KIND_LABEL, type DayPlan } from '../data/plan'
 import { movesFor, repsOf, restFor, videoUrl } from '../data/routines'
-import { SETS, circuit, isSetDone, setKey } from '../lib/checks'
+import { SETS, workoutSteps, isSetDone, setKey } from '../lib/checks'
 import { useStore } from '../lib/store'
 import { IconClose, IconPlay } from './Icons'
 
@@ -36,14 +36,14 @@ export default function WorkoutMode({ plan, onClose, onFinish }: { plan: DayPlan
   const { checks, toggleCheck } = useStore()
   const moves = movesFor(plan)
   const reps = repsOf(plan)
-  const steps = circuit(moves.length)
+  const steps = workoutSteps(moves.length)
   const rest = restFor(plan)
   const items = checks[plan.date] ?? []
   const firstTodo = steps.findIndex((s) => !isSetDone(items, s.move, s.set))
 
   const [step, setStep] = useState(firstTodo === -1 ? steps.length : firstTodo)
   const [restUntil, setRestUntil] = useState<number | null>(null)
-  const [restTotal, setRestTotal] = useState(rest.move)
+  const [restTotal, setRestTotal] = useState(rest.set)
   // 30초 동작: 시작을 누르면 끝나는 시각
   const [workUntil, setWorkUntil] = useState<number | null>(null)
   const [now, setNow] = useState(() => Date.now())
@@ -84,7 +84,7 @@ export default function WorkoutMode({ plan, onClose, onFinish }: { plan: DayPlan
       setStep(steps.length)
       return
     }
-    const secs = next.set !== cur.set ? rest.set : rest.move
+    const secs = next.move === cur.move ? rest.set : rest.move
     setRestTotal(secs)
     setRestUntil(Date.now() + secs * 1000)
     setStep(nextIdx)

@@ -14,9 +14,9 @@ export function setsDone(items: number[], moveCount: number) {
   return n
 }
 
-/** 운동 순서: 1세트에 동작 전부 → 2세트 → 3세트 (PDF: 동작 사이 30초, 세트 사이 1분) */
-export function circuit(moveCount: number) {
+/** 운동 순서: 한 동작을 3세트 다 하고 다음 동작으로 */
+export function workoutSteps(moveCount: number) {
   const steps: { move: number; set: number }[] = []
-  for (let s = 0; s < SETS; s++) for (let m = 0; m < moveCount; m++) steps.push({ move: m, set: s })
+  for (let m = 0; m < moveCount; m++) for (let s = 0; s < SETS; s++) steps.push({ move: m, set: s })
   return steps
 }

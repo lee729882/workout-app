@@ -91,7 +91,7 @@ export const QUIZ: Quiz[] = [
   { topic: '💪 레터럴 레이즈', question: '아령은 어깨보다 높이 들어야 한다', answer: false, explain: '어깨 높이까지만! 어깨가 으쓱 올라가지 않게.' },
   { topic: '🦵 스모 스쿼트', question: '발은 어깨보다 좁게 모은다', answer: false, explain: '발은 어깨보다 넓게, 발끝은 바깥으로 벌려요.' },
   { topic: '🏃 런닝머신', question: '말은 할 수 있는데 노래는 힘든 정도가 적당하다', answer: true, explain: '그 정도가 딱 좋은 걷기·달리기 속도예요.' },
-  { topic: '⏱ 휴식', question: '세트 사이에는 1분 쉰다', answer: true, explain: '동작 사이 30초, 세트 사이 1분 쉬어요.' },
+  { topic: '⏱ 휴식', question: '같은 동작 세트 사이에는 20초만 쉰다', answer: true, explain: '세트 사이 20초, 다음 동작으로 넘어갈 때 30초 쉬어요.' },
 ]
 
 const EPOCH = Date.UTC(2026, 0, 1)

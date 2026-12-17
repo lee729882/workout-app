@@ -43,7 +43,7 @@ export const EXTRA_FROM = '2026-11-26'
 
 // 평균 심박이 100~110 이라 너무 가벼웠어요. 이 날짜부터는 강도를 올려요.
 // - 온몸을 쓰는 동작(스쿼트 투 프레스, 고블릿 스쿼트)과 30초 심박 동작을 섞고
-// - 동작 사이 15초, 바퀴 사이 45초만 쉬어요 (전에는 30초 / 1분)
+// - 한 동작 3세트를 이어서 하고, 세트 사이 20초 / 다음 동작으로 넘어갈 때 30초만 쉬어요
 // 목표: 운동하는 동안 평균 심박 120~140
 export const HARD_FROM = '2026-12-15'
 
@@ -74,8 +74,8 @@ export const LOWER_HARD: Move[] = [
 /** 강도 올린 날인지 (옮긴 운동은 원래 날짜 기준) */
 export const isHard = (plan: DayPlan) => (plan.origin ?? plan.date) >= HARD_FROM
 
-/** 쉬는 시간(초): 동작 사이 / 바퀴 사이 */
-export const restFor = (plan: DayPlan) => (isHard(plan) ? { move: 15, set: 45 } : { move: 30, set: 60 })
+/** 쉬는 시간(초): move = 다음 동작으로 넘어갈 때, set = 같은 동작 세트 사이 */
+export const restFor = (plan: DayPlan) => (isHard(plan) ? { move: 30, set: 20 } : { move: 60, set: 30 })
 
 /** 기간별 횟수: 11/25~12/13 10회, 12/14~12/23 11회, 12/24~ 12회 */
 export function repsFor(date: string): number {

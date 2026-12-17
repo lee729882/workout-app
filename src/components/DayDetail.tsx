@@ -60,7 +60,7 @@ export function DayCard({ plan }: { plan: DayPlan }) {
       {moves.length > 0 && (
         <div className="between muted" style={{ fontSize: 12, marginTop: 2, marginBottom: 4 }}>
           <span><b style={{ color: 'var(--ink)', fontSize: 14 }}>{reps}회 × 3세트</b></span>
-          <span>{isHard(plan) ? `쉬기 ${restFor(plan).move}초 · 세트 사이 ${restFor(plan).set}초` : '세트를 눌러 채워요'}</span>
+          <span>{isHard(plan) ? `세트 사이 ${restFor(plan).set}초 · 동작 사이 ${restFor(plan).move}초` : '세트를 눌러 채워요'}</span>
         </div>
       )}
 
