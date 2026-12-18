@@ -598,8 +598,37 @@ function RequestCard({ req }: { req: WorkoutRequest }) {
 
 export function AdminPoints() {
   const { ledger, balance, grant } = useStore()
-  const [amount, setAmount] = useState(10)
+  // 숫자는 직접 입력 (1P 단위), 지급/차감은 따로 골라요
+  const [give, setGive] = useState(true)
+  const [text, setText] = useState('10')
   const [reason, setReason] = useState('')
+  const [busy, setBusy] = useState(false)
+  const n = Math.min(Number.parseInt(text, 10) || 0, 9999)
+  const amount = give ? n : -n
+
+  const send = async () => {
+    if (!give && n > balance && !window.confirm(`잔액(${balance}P)보다 많이 빼면 마이너스가 돼요. 그래도 ${n}P 뺄까요?`)) return
+    setBusy(true)
+    try {
+      await grant(amount, reason.trim())
+      setReason('')
+    } catch {
+      /* 안내는 이미 떴어요 */
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const seg = (on: boolean) => ({
+    flex: 1,
+    minHeight: 40,
+    border: 0,
+    borderRadius: 10,
+    fontWeight: 700,
+    fontSize: 14,
+    background: on ? 'var(--brown)' : 'transparent',
+    color: on ? '#fff8ec' : 'var(--brown)',
+  })
 
   return (
     <main className="screen">
@@ -610,24 +639,40 @@ export function AdminPoints() {
       </div>
 
       <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-        <div className="hand" style={{ fontSize: 22 }}>보너스 직접 주기</div>
-        <div className="row">
-          <button className="btn sm ghost" aria-label="10P 줄이기" onClick={() => setAmount((a) => a - 10)}>−10</button>
-          <span className="hand" style={{ fontSize: 28, minWidth: 70, textAlign: 'center' }}>{amount > 0 ? '+' : ''}{amount}P</span>
-          <button className="btn sm ghost" aria-label="10P 늘리기" onClick={() => setAmount((a) => a + 10)}>+10</button>
+        <div className="hand" style={{ fontSize: 22 }}>포인트 주기 · 빼기</div>
+        <div className="row" role="radiogroup" aria-label="지급 또는 차감" style={{ gap: 4, padding: 4, borderRadius: 14, boxShadow: 'inset 0 0 0 2px var(--brown)' }}>
+          <button role="radio" aria-checked={give} style={seg(give)} onClick={() => setGive(true)}>+ 주기</button>
+          <button role="radio" aria-checked={!give} style={seg(!give)} onClick={() => setGive(false)}>− 빼기</button>
+        </div>
+        <label className="field">
+          얼마나
+          <span className="row" style={{ gap: 8 }}>
+            <input
+              inputMode="numeric"
+              pattern="[0-9]*"
+              value={text}
+              onChange={(e) => setText(e.target.value.replace(/[^0-9]/g, '').slice(0, 4))}
+              onFocus={(e) => e.target.select()}
+              aria-label="포인트"
+              style={{ flex: 1, minWidth: 0, fontSize: 22, fontWeight: 700, textAlign: 'right' }}
+            />
+            <span className="hand" style={{ fontSize: 26, color: 'var(--ink)' }}>P</span>
+          </span>
+        </label>
+        {/* 자주 쓰는 숫자는 눌러서 바로 */}
+        <div className="row" style={{ gap: 6 }}>
+          {[1, 5, 10, 30, 50].map((v) => (
+            <button key={v} className="chip" onClick={() => setText(String(v))} style={{ flex: 1, justifyContent: 'center', border: 0, cursor: 'pointer', background: n === v ? 'var(--butter)' : '#fff' }}>
+              {v}
+            </button>
+          ))}
         </div>
         <label className="field">
           이유
-          <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="예: 비 오는데 밖에서 뛰기 성공" />
+          <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder={give ? '예: 비 오는데 밖에서 뛰기 성공' : '예: 약속 안 지킴'} />
         </label>
-        <button
-          className="btn"
-          disabled={amount === 0 || !reason.trim()}
-          onClick={() => {
-            grant(amount, reason.trim()).then(() => setReason(''), () => undefined)
-          }}
-        >
-          {amount >= 0 ? '지급하기' : '차감하기'}
+        <button className="btn" style={give ? undefined : { background: 'var(--stamp)' }} disabled={busy || n === 0 || !reason.trim()} onClick={send}>
+          {n === 0 ? '포인트를 입력해 주세요' : give ? `${n}P 주기` : `${n}P 빼기`}
         </button>
       </div>
 
