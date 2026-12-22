@@ -8,12 +8,17 @@ import { RecapSheet } from '../components/Recap'
 const MONTHS = [
   { y: 2026, m: 11 },
   { y: 2026, m: 12 },
+  { y: 2027, m: 1 },
 ]
 
 export default function Calendar() {
   const { requestFor, planOn, hasWorkout } = useStore()
   const today = todayKey()
-  const [mi, setMi] = useState(() => (today.startsWith('2026-11') ? 0 : 1))
+  const [mi, setMi] = useState(() => {
+    // 오늘이 있는 달 (계획 범위 밖이면 가장 가까운 달)
+    const i = MONTHS.findIndex((x) => today.startsWith(`${x.y}-${String(x.m).padStart(2, '0')}`))
+    return i >= 0 ? i : today < '2026-11' ? 0 : MONTHS.length - 1
+  })
   const [sel, setSel] = useState<string | null>(null)
   const [recap, setRecap] = useState(false)
   const { y, m } = MONTHS[mi]
