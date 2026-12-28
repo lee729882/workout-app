@@ -1,22 +1,4 @@
-// 하루 운동을 한 줄로: "하체 8개", "상체 6개, 걷고 뛰기 20분", "런닝머신 30분"
-import { KIND_LABEL, isWorkout, type DayPlan } from '../data/plan'
-import { movesFor, repsOf } from '../data/routines'
-
-export function workoutTitle(plan: DayPlan) {
-  const n = movesFor(plan).length
-  if (plan.kind === 'upper' || plan.kind === 'upperWalk') return `상체 ${n}개${plan.kind === 'upperWalk' ? ', 걷고 뛰기 20분' : ''}`
-  if (plan.kind === 'lower' || plan.kind === 'lowerWalk') return `하체 ${n}개${plan.kind === 'lowerWalk' ? ', 걷고 뛰기 20분' : ''}`
-  if (!isWorkout(plan.kind)) return KIND_LABEL[plan.kind]
-  const min = plan.cardio?.[0]?.match(/(\d+)분/)?.[1]
-  return `${KIND_LABEL[plan.kind]}${min ? ` ${min}분` : ''}`
-}
-
-export function workoutMeta(plan: DayPlan) {
-  const where = plan.place === 'parents' ? '본가에서' : plan.place === 'home' ? '집에서' : ''
-  const mins = plan.kind === 'upperWalk' || plan.kind === 'lowerWalk' ? 40 : 30
-  return [movesFor(plan).length > 0 && `${repsOf(plan)}회씩 3세트`, `${where} ${mins}분쯤`.trim()].filter(Boolean).join(' · ')
-}
-
+// 런닝머신 설명 글을 막대그림으로 바꾸는 도우미
 export interface Leg { run: boolean; min: number }
 
 /** 런닝머신 설명 글에서 걷기·뛰기 순서를 뽑아요 (막대그림용). 못 읽으면 빈 목록 */

@@ -114,7 +114,7 @@ export default function Calendar() {
             </div>
             <DayHeaderChips plan={selPlan} />
             <DayCard plan={selPlan} />
-            {selPlan.note && <div className="note">{selPlan.note}</div>}
+            {selPlan.note && (isWorkout(selPlan.kind) || selPlan.movedTo) && <div className="note">{selPlan.note}</div>}
             <RequestBar plan={selPlan} today={today} />
           </div>
         </div>

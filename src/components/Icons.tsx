@@ -16,16 +16,16 @@ const base = ({ size = 22, ...rest }: P) => ({
 })
 
 export const IconHome = (p: P) => (
-  <svg {...base(p)}><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z" /></svg>
+  <svg {...base(p)}><path d="M4 11.5Q8 6.5 12 4.5Q16 7 20 11.5V18Q20 20 18 20H6Q4 20 4 18Z" /><path d="M10 20v-4.500Q12 13.500 14 15.500V20" /></svg>
 )
 export const IconCalendar = (p: P) => (
-  <svg {...base(p)}><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4" /></svg>
+  <svg {...base(p)}><rect x="4" y="5.5" width="16" height="14.500" rx="3.500" /><path d="M4 10.500H20M8.500 3.500V7M15.500 3.500V7" /></svg>
 )
 export const IconGift = (p: P) => (
-  <svg {...base(p)}><rect x="3" y="8" width="18" height="13" rx="1" /><path d="M3 12h18M12 8v13M12 8C10 4 6 4 6 7s6 1 6 1zm0 0c2-4 6-4 6-1s-6 1-6 1z" /></svg>
+  <svg {...base(p)}><path d="M4.500 10H19.500V18Q19.500 20 17.500 20H6.500Q4.500 20 4.500 18Z" /><path d="M3.500 7.500H20.500V10H3.500ZM12 7.500V20M12 7.500Q7 6 8 4Q10 2.500 12 7.500Q14 2.500 16 4Q17 6 12 7.500" /></svg>
 )
 export const IconTicket = (p: P) => (
-  <svg {...base(p)}><path d="M3 6h18v4a2 2 0 0 0 0 4v4H3v-4a2 2 0 0 0 0-4z" /><path d="M14 7v10" strokeDasharray="2 2" /></svg>
+  <svg {...base(p)}><path d="M4 7H20V10a2 2 0 0 0 0 4V17H4V14a2 2 0 0 0 0-4Z" /><path d="M14.500 8.500V15.500" strokeDasharray="1.500 3" /></svg>
 )
 export const IconCheck = (p: P) => (
   <svg {...base(p)}><path d="M5 12l5 5 9-10" /></svg>
@@ -58,8 +58,11 @@ export const IconNext = (p: P) => (
   <svg {...base(p)}><path d="M9 5l7 7-7 7" /></svg>
 )
 export const IconMenu = (p: P) => (
-  <svg {...base(p)}><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+  <svg {...base(p)}><path d="M5 8.500H19M5 15.500H19" /></svg>
 )
 export const IconCoin = (p: P) => (
   <svg {...base(p)}><circle cx="12" cy="12" r="8.5" /><path d="M10 16V8h3a2.5 2.5 0 0 1 0 5h-3" /></svg>
+)
+export const IconInfo = (p: P) => (
+  <svg {...base(p)}><circle cx="12" cy="12" r="8.5" /><path d="M12 11.500V16M12 8V8.200" /></svg>
 )

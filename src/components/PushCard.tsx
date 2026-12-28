@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { enablePush, pushState, type PushState } from '../lib/push'
 
 /** 알림이 꺼져 있으면 보여주는 카드. 켜지면 사라져요 */
-export default function PushCard({ who }: { who: 'user' | 'admin' }) {
+export default function PushCard() {
   const [state, setState] = useState<PushState | null>(null)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
@@ -13,43 +13,32 @@ export default function PushCard({ who }: { who: 'user' | 'admin' }) {
 
   if (!state || state === 'on' || state === 'unavailable') return null
 
-  const desc =
-    who === 'admin' ? '운동 완료 요청이나 쿠폰 요청이 오면 바로 알려줘요' : '승인되거나 보너스를 받으면 바로 알려줘요'
-
+  const why = state === 'need-install' ? '홈 화면에 추가한 앱에서 켤 수 있어요' : state === 'denied' ? '휴대폰 설정에서 알림을 허용해 주세요' : null
   return (
-    <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-      <div className="row" style={{ gap: 12 }}>
-        <div style={{ flex: 1 }}>
-          <div style={{ fontWeight: 800, fontSize: 16 }}>알림 켜기</div>
-          <div className="muted" style={{ fontSize: 14, lineHeight: 1.5 }}>
-            {state === 'need-install'
-              ? '아이폰은 홈 화면에 추가한 앱에서만 알림을 받을 수 있어요'
-              : state === 'denied'
-                ? '알림이 막혀 있어요. 휴대폰 설정 > 알림 에서 오운완을 허용해 주세요'
-                : desc}
-          </div>
-        </div>
-        {state === 'off' && (
-          <button
-            className="btn sm"
-            disabled={busy}
-            onClick={async () => {
-              setBusy(true)
-              setErr(null)
-              try {
-                setState(await enablePush())
-              } catch (e) {
-                setErr(e instanceof Error ? e.message : '알림을 켜지 못했어요')
-              } finally {
-                setBusy(false)
-              }
-            }}
-          >
-            {busy ? '켜는 중' : '켜기'}
-          </button>
-        )}
+    <div className="card between" style={{ padding: '10px 12px 10px 18px', minHeight: 64 }}>
+      <div>
+        <b style={{ fontSize: 18 }}>알림 켜기</b>
+        {(err || why) && <div className="muted small" style={{ marginTop: 2 }}>{err ?? why}</div>}
       </div>
-      {err && <div style={{ fontSize: 14, lineHeight: 1.5, color: 'var(--stamp)' }}>{err}</div>}
+      {state === 'off' && (
+        <button
+          className="btn sm"
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true)
+            setErr(null)
+            try {
+              setState(await enablePush())
+            } catch (e) {
+              setErr(e instanceof Error ? e.message : '알림을 켜지 못했어요')
+            } finally {
+              setBusy(false)
+            }
+          }}
+        >
+          켜기
+        </button>
+      )}
     </div>
   )
 }

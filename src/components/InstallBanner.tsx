@@ -120,17 +120,12 @@ function InstallCard({ dismissible }: { dismissible: boolean }) {
 
   return (
     <>
-      <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: '12px 14px 14px' }}>
-        <div className="between" style={{ minHeight: 36 }}>
-          <b style={{ fontWeight: 800, fontSize: 16 }}>앱으로 설치하기</b>
-          {dismissible && (
-            <button className="icon-btn" aria-label="설치 안내 닫기" onClick={hide} style={{ margin: '-4px -10px -4px 0', color: 'var(--muted)' }}><IconClose size={18} /></button>
-          )}
-        </div>
-        <div className="muted small">
-          {copied ? '주소를 복사했어요. Safari에 붙여 넣어 열어주세요' : mode === 'open-external' ? '여기서는 설치가 안 돼요' : '아이콘을 눌러서 바로 열 수 있어요'}
-        </div>
-        <button className="btn sm dark" style={{ minHeight: 44 }} onClick={onClick}>{label}</button>
+      <div className="card between" style={{ padding: '10px 6px 10px 18px', minHeight: 64 }}>
+        <b style={{ fontSize: 18 }}>{copied ? 'Safari에 붙여 넣어요' : '앱으로 깔기'}</b>
+        <span className="row" style={{ gap: 2 }}>
+          <button className="btn sm" aria-label={label} onClick={onClick}>깔기</button>
+          {dismissible && <button className="icon-btn" aria-label="설치 안내 닫기" onClick={hide} style={{ color: 'var(--muted)' }}><IconClose size={18} /></button>}
+        </span>
       </div>
       {guide && <GuideSheet ios={mode === 'ios'} onClose={() => setGuide(false)} />}
     </>

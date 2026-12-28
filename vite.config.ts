@@ -15,8 +15,8 @@ export default defineConfig({
         lang: 'ko',
         start_url: '/',
         display: 'standalone',
-        background_color: '#2E5A52',
-        theme_color: '#2E5A52',
+        background_color: '#DDE9DC',
+        theme_color: '#DDE9DC',
         icons: [
           { src: '/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
           { src: '/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
@@ -26,7 +26,15 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,webp,png}'],
-        globIgnores: ['push-sw.js'],
+        // 손그림은 쓰는 것만 받아서 오래 보관해요 (돼지 단계·자세가 많아서 한꺼번에 안 받아요)
+        globIgnores: ['push-sw.js', 'art/**'],
+        runtimeCaching: [
+          {
+            urlPattern: ({ url }) => url.pathname.startsWith('/art/'),
+            handler: 'StaleWhileRevalidate',
+            options: { cacheName: 'art', expiration: { maxEntries: 160 } },
+          },
+        ],
         importScripts: ['push-sw.js'],
       },
     }),

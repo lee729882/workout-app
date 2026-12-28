@@ -1,114 +1,84 @@
+// 쿠폰: 그림과 이름만. 누르면 써요
 import { useState, type ReactNode } from 'react'
-import { PigArt } from '../components/Characters'
-import { GRADE_COLOR } from '../data/rewards'
-import { shortLabel, toKey, todayKey } from '../lib/date'
-import { useStore, type Coupon, type CouponStatus } from '../lib/store'
+import { Art } from '../components/Art'
+import { type Reward } from '../data/rewards'
+import { shortLabel, todayKey } from '../lib/date'
+import { useStore, type Coupon } from '../lib/store'
 
-const TABS: { id: CouponStatus; label: string }[] = [
-  { id: 'owned', label: '가진 것' },
-  { id: 'requested', label: '기다리는 중' },
-  { id: 'used', label: '쓴 것' },
-]
+/** 이름을 보고 어울리는 그림 */
+function iconOf(r: Reward) {
+  const t = `${r.name} ${r.stub}`
+  const rules: [RegExp, string][] = [
+    [/맛집|먹|밥|요리|디저트/, 'food'], [/편지|쪽지/, 'letter'], [/게임/, 'game'], [/방송/, 'mic'], [/여행|박/, 'bag'], [/코스/, 'map'], [/소원/, 'star'], [/옷|룩|커플템/, 'shirt'], [/데이트|안마|뽀뽀|포옹/, 'heart'],
+  ]
+  return `i-${rules.find(([re]) => re.test(t))?.[1] ?? 'gift'}`
+}
 
 export default function Coupons() {
-  const { coupons } = useStore()
-  const [tab, setTab] = useState<CouponStatus>('owned')
+  const { coupons, cancelCouponRequest } = useStore()
+  const [old, setOld] = useState(false)
   const [using, setUsing] = useState<Coupon | null>(null)
-  const list = coupons.filter((c) => c.status === tab).reverse()
+  const waiting = coupons.filter((c) => c.status === 'requested')
+  const owned = coupons.filter((c) => c.status === 'owned').reverse()
+  const used = coupons.filter((c) => c.status === 'used').reverse()
+  const list = old ? used : [...waiting, ...owned]
+
+  const tap = (c: Coupon) => {
+    if (c.status === 'owned') setUsing(c)
+    if (c.status === 'requested' && window.confirm('쓰겠다고 한 걸 취소할까요? 쿠폰은 그대로 남아요.')) cancelCouponRequest(c.id).catch(() => undefined)
+  }
 
   return (
-    <main style={{ background: 'var(--mint)', minHeight: 'calc(100dvh / var(--zoom, 1))', paddingBottom: 'calc(96px + var(--safe-b))' }}>
-      <div style={{ background: 'var(--green)', color: '#fff', padding: 'calc(18px + var(--safe-t)) 20px 0' }}>
-        <h1 className="title" style={{ fontSize: 24, marginBottom: 10 }}>쿠폰함</h1>
-        <div className="seg light" role="tablist">
-          {TABS.map((t) => (
-            <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}>
-              {t.label} {coupons.filter((c) => c.status === t.id).length}
-            </button>
-          ))}
+    <main className="screen" style={{ background: '#eaf0e6', minHeight: 'var(--vh)' }}>
+      <div className="between" style={{ minHeight: 48 }}>
+        <h1 className="title" style={{ fontSize: 34 }}>{old ? '쓴 쿠폰' : '쿠폰'}</h1>
+        {(used.length > 0 || old) && <button className="btn text" style={{ padding: '0 4px', fontSize: 17 }} onClick={() => setOld(!old)}>{old ? '돌아가기' : `쓴 쿠폰 ${used.length}`}</button>}
+      </div>
+      {list.length === 0 && (
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16, paddingTop: 90 }}>
+          <Art name="gift" w={150} style={{ opacity: 0.55 }} />
+          <span className="muted" style={{ fontSize: 19 }}>아직 없어요</span>
         </div>
+      )}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 14, opacity: old ? 0.6 : 1 }}>
+        {list.map((c) => <CouponTicket key={c.id} coupon={c} onTap={old ? undefined : () => tap(c)} />)}
       </div>
-
-      <div style={{ padding: '20px 20px 0', display: 'flex', flexDirection: 'column', gap: 12 }}>
-        {list.length === 0 && (
-          <div className="empty" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14 }}>
-            <PigArt size={120} pose={tab === 'owned' ? 'sad' : 'stand'} />
-            {tab === 'owned' ? '아직 쿠폰이 없어요. 상점에서 상자를 열어보세요.' : tab === 'requested' ? '기다리는 쿠폰이 없어요.' : '아직 쓴 쿠폰이 없어요.'}
-          </div>
-        )}
-        {list.map((c) => <Ticket key={c.id} coupon={c} onUse={() => setUsing(c)} />)}
-      </div>
-
       {using && <UseSheet coupon={using} onClose={() => setUsing(null)} />}
     </main>
   )
 }
 
-export function Ticket({ coupon, onUse, action }: { coupon: Coupon; onUse?: () => void; action?: ReactNode }) {
-  const { rewardOf, cancelCouponRequest } = useStore()
-  const [canceling, setCanceling] = useState(false)
+/** 쿠폰 한 장. sub = 이름 아래 작은 글 */
+export function Ticket({ reward, sub, onTap }: { reward: Reward; sub?: ReactNode; onTap?: () => void }) {
+  const body = (
+    <>
+      <Art name={iconOf(reward)} />
+      <div>{reward.name.replace(/권$|권(?= \d)/, '')}{sub && <small>{sub}</small>}</div>
+    </>
+  )
+  const style = { backgroundImage: `url(/art/ticket-${reward.grade}.webp)` }
+  return onTap ? <button className="ticket" style={style} onClick={onTap}>{body}</button> : <div className="ticket" style={style}>{body}</div>
+}
+
+export function CouponTicket({ coupon, onTap }: { coupon: Coupon; onTap?: () => void }) {
+  const { rewardOf } = useStore()
   const r = rewardOf(coupon)
   if (!r) return null
-  return (
-    <div className="ticket" style={{ opacity: coupon.status === 'used' ? 0.65 : 1 }}>
-      <div className="stub" style={{ background: GRADE_COLOR[r.grade], fontSize: r.stub.length > 4 ? 17 : undefined }}>{r.stub}</div>
-      <div className="ticket-body">
-        <div style={{ fontWeight: 800, fontSize: 17, lineHeight: 1.35 }}>{r.name}</div>
-        <div className="muted small" style={{ marginTop: 3, lineHeight: 1.45 }}>{r.desc}</div>
-        <div className="ticket-foot">
-          <span className="muted small" style={{ whiteSpace: 'nowrap' }}>
-            {coupon.wantDate ? `${shortLabel(coupon.wantDate)}에 ${coupon.status === 'used' ? '씀' : '쓰고 싶어요'}` : `${shortLabel(toKey(new Date(coupon.at)))}에 받음`}
-          </span>
-          {action ??
-            (coupon.status === 'owned' ? (
-              <button className="btn sm dark" onClick={onUse}>쓸래요</button>
-            ) : coupon.status === 'requested' ? (
-              <span>
-                <button
-                  className="btn sm ghost"
-                  disabled={canceling}
-                  onClick={() => {
-                    if (!window.confirm('쿠폰 사용 요청을 취소할까요? 쿠폰은 그대로 남아요.')) return
-                    setCanceling(true)
-                    cancelCouponRequest(coupon.id).catch(() => setCanceling(false))
-                  }}
-                >
-                  요청 취소
-                </button>
-              </span>
-            ) : (
-              <span className="chip solid">다 썼어요</span>
-            ))}
-        </div>
-      </div>
-    </div>
-  )
+  const sub = coupon.wantDate && `${shortLabel(coupon.wantDate)}${coupon.status === 'requested' ? ', 기다리는 중' : ''}`
+  return <Ticket reward={r} sub={sub} onTap={onTap} />
 }
 
 function UseSheet({ coupon, onClose }: { coupon: Coupon; onClose: () => void }) {
   const { requestCoupon, rewardOf } = useStore()
   const [date, setDate] = useState(todayKey())
+  const r = rewardOf(coupon)
+  if (!r) return null
   return (
     <div className="sheet-bg" onClick={onClose}>
-      <div className="sheet" role="dialog" aria-modal="true" aria-label="쿠폰 쓰기" onClick={(e) => e.stopPropagation()}>
-        <h2 className="title">{rewardOf(coupon)?.name}<br />언제 쓸까요?</h2>
-        <label className="field">
-          쓰고 싶은 날
-          <input type="date" value={date} min={todayKey()} onChange={(e) => setDate(e.target.value)} />
-        </label>
-        <div className="row">
-          <button className="btn ghost" style={{ flex: 1 }} onClick={onClose}>취소</button>
-          <button
-            className="btn"
-            style={{ flex: 2 }}
-            disabled={!date}
-            onClick={() => {
-              requestCoupon(coupon.id, date).then(onClose, () => undefined)
-            }}
-          >
-            신님한테 말하기
-          </button>
-        </div>
+      <div className="sheet" role="dialog" aria-modal="true" aria-label={`${r.name} 쓰기`} onClick={(e) => e.stopPropagation()}>
+        <Ticket reward={r} sub={r.desc} />
+        <input className="say" style={{ flex: 'none' }} type="date" aria-label="쓰고 싶은 날" value={date} min={todayKey()} onChange={(e) => setDate(e.target.value)} />
+        <button className="btn wide" disabled={!date} onClick={() => requestCoupon(coupon.id, date).then(onClose, () => undefined)}>이날 쓸래</button>
       </div>
     </div>
   )

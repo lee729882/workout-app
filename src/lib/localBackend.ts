@@ -264,8 +264,5 @@ export function useLocalBackend(): Backend {
 
     giftCoupon: async (rewardId) =>
       setData((d) => ({ ...d, coupons: [...d.coupons, { id: uid(), rewardId, status: 'owned', at: now() }] })),
-
-    saveWeights: async (weights) =>
-      setData((d) => ({ ...d, rewards: d.rewards.map((r) => ({ ...r, weight: weights[r.id] ?? r.weight })) })),
   }
 }

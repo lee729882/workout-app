@@ -36,13 +36,9 @@ export default function MoveSheet({ plan, today, onClose }: { plan: DayPlan; tod
     <div className="sheet-bg" onClick={onClose}>
       <div className="sheet" role="dialog" aria-modal="true" aria-label="운동 날짜 옮기기" onClick={(e) => e.stopPropagation()}>
         <div className="between">
-          <h2 className="title">날짜 옮기기</h2>
+          <h2 className="title">언제 할까?</h2>
           <button className="icon-btn" aria-label="닫기" onClick={onClose}><IconClose /></button>
         </div>
-        <p className="muted small" style={{ margin: 0, lineHeight: 1.5 }}>
-          <b>{shortLabel(plan.date)} {KIND_LABEL[plan.kind]}</b>{eul(KIND_LABEL[plan.kind])} 같은 주 안에서 옮겨요. 하루에 운동은 하나만 할 수 있어요.
-        </p>
-
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: 4 }}>
           {days.map((d) => {
             const p = planOn(d)
@@ -65,7 +61,7 @@ export default function MoveSheet({ plan, today, onClose }: { plan: DayPlan; tod
                   flexDirection: 'column',
                   alignItems: 'center',
                   gap: 3,
-                  background: isCur ? 'var(--green)' : why ? 'transparent' : 'var(--mint)',
+                  background: isCur ? 'var(--brown)' : why ? 'transparent' : 'var(--soft)',
                   color: isCur ? '#fff' : 'var(--ink)',
                   boxShadow: why ? 'none' : back ? 'inset 0 0 0 2px var(--brown)' : 'inset 0 0 0 1px var(--line-2)',
                   opacity: why && !isCur ? 0.4 : 1,
@@ -80,11 +76,6 @@ export default function MoveSheet({ plan, today, onClose }: { plan: DayPlan; tod
           })}
         </div>
 
-        <div className="muted" style={{ fontSize: 14, lineHeight: 1.6 }}>
-          흐린 날은 고를 수 없어요: 지난 날 · 이미 운동이 있는 날
-          {plan.origin && <><br />테두리 있는 <b>원래</b> 날을 누르면 되돌려요</>}
-        </div>
-        <button className="btn ghost" onClick={onClose}>닫기</button>
       </div>
     </div>
   )

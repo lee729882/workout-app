@@ -165,8 +165,6 @@ export interface Backend extends Data {
   removeReward: (id: string) => Promise<void>
   /** 관리자: 박스 없이 쿠폰 선물 */
   giftCoupon: (rewardId: string) => Promise<void>
-  /** 관리자: 보상별 가중치 저장 */
-  saveWeights: (weights: Record<string, number>) => Promise<void>
 }
 
 export const PIN_LENGTH = 6

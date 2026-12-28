@@ -319,14 +319,5 @@ export function useCloudBackend(): Backend {
     giftCoupon: async (rewardId) => {
       await rpc('gift_coupon', { rid: rewardId })
     },
-
-    saveWeights: async (weights) => {
-      const results = await Promise.all(
-        Object.entries(weights).map(([id, weight]) => sb.from('rewards').update({ weight }).eq('id', id)),
-      )
-      const err = results.find((r) => r.error)?.error
-      if (err) fail(err)
-      await reload()
-    },
   }
 }

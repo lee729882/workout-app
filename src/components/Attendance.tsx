@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { fromKey, toKey, todayKey } from '../lib/date'
 import { useStore, type CheckInResult } from '../lib/store'
-import { GiftArt, PigBody } from './Characters'
+import { Art, Confetti, Pig } from './Art'
 import Page from './Page'
 
 const addDays = (key: string, n: number) => {
@@ -64,107 +64,53 @@ export function useAutoCheckIn() {
   return { result, clear: () => setResult(null) }
 }
 
-/** 출석 팝업 (운동러) */
+/** 출석 팝업: 하루 첫 접속 */
 export function CheckInPopup({ result, onClose, onOpenFree }: { result: CheckInResult; onClose: () => void; onOpenFree: () => void }) {
   const { goal, pos } = useBoard()
-  const left = goal - pos
-
   if (result.free_box) {
     return (
-      <div className="open-stage" style={{ background: 'var(--green)', color: '#fff' }} role="dialog" aria-modal="true" aria-label="연속 출석 보상">
-        <div className="open-inner" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 12, textAlign: 'center', padding: '0 20px' }}>
-          {Array.from({ length: 22 }, (_, i) => (
-            <span key={i} className="conf" style={{ left: `${(i * 41) % 100}%`, background: ['#ffd24a', '#f7afbf', '#a9d3f0', '#fff', '#d8452e'][i % 5], animationDelay: `${((i * 0.27) % 3).toFixed(2)}s` }} />
-          ))}
-          <svg viewBox="-20 -10 250 160" width="260" height="166" aria-hidden="true" style={{ position: 'relative' }}><PigBody x={0} y={0} pose="cheer" /><GiftArt x={126} y={52} /></svg>
-          <h1 className="title" style={{ position: 'relative', fontSize: 34 }}>{goal}일 연속 출석!<br />무료 상자를 받았어요</h1>
-          <button className="btn white" style={{ position: 'relative', width: '100%', marginTop: 18 }} onClick={onOpenFree}>지금 열기</button>
-          <button className="btn" style={{ position: 'relative', width: '100%', background: 'var(--green-2)' }} onClick={onClose}>아껴두기</button>
-        </div>
+      <div className="full sunny" role="dialog" aria-modal="true" aria-label="무료 상자" style={{ background: '#f9dfa6' }}>
+        <Confetti />
+        <h1 className="title big">{goal}일 연속!</h1>
+        <Art name="gift" alt="무료 상자" w={230} className="alive pop-in" />
+        <button className="btn wide" onClick={onOpenFree}>공짜로 열기</button>
+        <button className="btn text" style={{ marginTop: -14 }} onClick={onClose}>아껴두기</button>
       </div>
     )
   }
-
   return (
     <div className="sheet-bg" onClick={onClose}>
-      <div className="sheet" role="dialog" aria-modal="true" aria-label="오늘 출석" onClick={(e) => e.stopPropagation()} style={{ paddingTop: 0, paddingLeft: 0, paddingRight: 0 }}>
-        <Walk pos={pos} goal={goal} />
-        <div style={{ padding: '4px 20px 0', display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <h1 className="title">출석! {result.points}P 받았어요</h1>
-          <div style={{ fontSize: 16, lineHeight: 1.6 }}>
-            {left > 0 ? `${left}일 더 걸으면 무료 상자예요.` : '도착했어요!'}
-            {result.pass_used && <><br />어제 빠진 날은 면제권으로 채웠어요.</>}
-            <br />{result.both ? '신님도 오늘 들어와서 보너스까지 받았어요.' : '신님도 오늘 들어오면 보너스가 있어요.'}
-          </div>
-          <button className="btn" onClick={onClose}>좋아요</button>
-        </div>
+      <div className="sheet" role="dialog" aria-modal="true" aria-label="오늘 출석" onClick={(e) => e.stopPropagation()} style={{ alignItems: 'center', textAlign: 'center' }}>
+        <Pig w={210} pose="cheer" style={{ marginTop: -6 }} />
+        <h1 className="title">왔다! +{result.points}P</h1>
+        <Steps pos={pos} goal={goal} />
+        <button className="btn wide" style={{ marginTop: 6 }} onClick={onClose}>좋아요</button>
       </div>
     </div>
   )
 }
 
-/** 눈길을 하루에 한 걸음씩, 끝에는 선물 상자 */
-function Walk({ pos, goal }: { pos: number; goal: number }) {
-  const steps = Array.from({ length: Math.max(goal - 1, 1) }, (_, i) => {
-    const t = goal > 2 ? i / (goal - 2) : 0
-    return { x: 46 + t * 262, y: 232 + Math.sin(t * Math.PI * 1.15) * 26 - t * t * 62 }
-  })
-  const end = { x: 346, y: 150 }
-  const at = pos >= goal ? { x: 292, y: 176 } : steps[Math.max(pos - 1, 0)]
-  const rx = Math.min(17, 130 / goal)
+/** 출석 칸 → 마지막은 선물 상자 */
+function Steps({ pos, goal }: { pos: number; goal: number }) {
   return (
-    <svg viewBox="0 0 390 292" role="img" aria-label={`${goal}일 중 ${pos}일째`} style={{ display: 'block', width: '100%', height: 'auto' }}>
-      <rect width="390" height="292" fill="#EAF1F4" /><circle cx="70" cy="92" r="20" fill="#FFE9A8" />
-      <path d="M0 184 L70 138 L132 180 L206 120 L290 174 L390 122 V292 H0 Z" fill="#CFDFE6" />
-      <path d="M0 202 Q120 164 230 178 Q320 184 390 140 V292 H0 Z" fill="#fff" />
-      <path d={`M${steps.map((q) => `${q.x} ${q.y}`).join(' L')} L${end.x} ${end.y}`} fill="none" stroke="#B9CFC8" strokeWidth="5" strokeDasharray="2 12" strokeLinecap="round" />
-      {steps.map((q, i) => (
-        <g key={i}>
-          <ellipse cx={q.x} cy={q.y} rx={rx} ry={rx * 0.7} fill={i < pos ? '#2E5A52' : '#DCE8E4'} />
-          {goal <= 10 && <text x={q.x} y={q.y + 5} textAnchor="middle" fontSize="14" fontWeight="800" fill={i < pos ? '#fff' : '#5B6965'}>{i + 1}</text>}
-        </g>
-      ))}
-      <GiftArt x={316} y={78} s={0.62} />
-      <PigBody x={at.x - 45} y={at.y - 119} s={0.75} pose={pos >= goal ? 'cheer' : 'stand'} />
-    </svg>
+    <div role="img" aria-label={`${goal}일 중 ${pos}일째`} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: 9 }}>
+      {Array.from({ length: goal - 1 }, (_, i) => <i key={i} style={{ width: 27, height: 27, borderRadius: '50%', border: `2.5px solid ${i < pos ? 'var(--line-art)' : 'var(--line-2)'}`, background: i < pos ? '#f59ca2' : '#fff' }} />)}
+      <Art name="gift" w={52} style={{ opacity: pos >= goal ? 1 : 0.6 }} />
+    </div>
   )
 }
 
-/** 홈에 붙는 반 칸 → 누르면 출석 길 */
-export function AttendanceTile({ onOpenFree }: { onOpenFree: () => void }) {
-  const b = useBoard()
-  const [open, setOpen] = useState(false)
-  return (
-    <>
-      <button onClick={() => setOpen(true)}>
-        <b>{b.count ? `출석 ${b.count}일째` : '출석'}</b>
-        <span>{b.freeBoxes ? `무료 상자 ${b.freeBoxes}개 있어요` : b.pos === b.goal ? '무료 상자 도착!' : `${b.goal - b.pos}일 더 오면 상자`}</span>
-      </button>
-      {open && <AttendancePage onClose={() => setOpen(false)} onOpenFree={onOpenFree} />}
-    </>
-  )
-}
-
-function AttendancePage({ onClose, onOpenFree }: { onClose: () => void; onOpenFree: () => void }) {
+/** 방의 선물 상자를 누르면: 출석 */
+export function AttendancePage({ onClose, onOpenFree }: { onClose: () => void; onOpenFree: () => void }) {
   const b = useBoard()
   const left = b.goal - b.pos
   return (
     <Page label="출석" onClose={onClose}>
-      <Walk pos={b.pos} goal={b.goal} />
-      <div style={{ padding: '14px 20px 0', display: 'flex', flexDirection: 'column', gap: 18 }}>
-        <div>
-          <h1 className="title">{b.pos === 0 ? '오늘부터 다시 걸어요' : left > 0 ? `${left}일 더 걸으면 무료 상자` : '도착! 다음 출석부터 다시 1일'}</h1>
-          <p className="muted" style={{ fontSize: 15, margin: '6px 0 0' }}>{b.goal}일 연속으로 들어오면 상자를 공짜로 열어요.</p>
-        </div>
-        {b.freeBoxes > 0 && <button className="btn" onClick={onOpenFree}>무료 상자 {b.freeBoxes}개 열러 가기</button>}
-        <div className="list">
-          <div><b>이번 달 출석</b><b>{b.monthDays}일</b></div>
-          <div><b>신님이랑 같이 온 날</b><b>{b.bothDays}일</b></div>
-          <div>
-            <div><b>깜빡 면제권</b><div className="muted small" style={{ marginTop: 3, lineHeight: 1.5 }}>하루 빠져도 다음 날 오면 이어져요. 매달 1장</div></div>
-            <b style={{ whiteSpace: 'nowrap' }}>{b.passLeft ? 1 : 0}장</b>
-          </div>
-        </div>
+      <div style={{ minHeight: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 26, padding: '70px 24px 30px', textAlign: 'center' }}>
+        <Art name="gift" alt="선물 상자" w={220} className="alive" />
+        <h1 className="title">{b.freeBoxes ? '무료 상자가 있어요!' : left > 0 ? `${left}일만 더!` : '내일 또 만나요'}</h1>
+        <Steps pos={b.pos} goal={b.goal} />
+        {b.freeBoxes > 0 ? <button className="btn wide" onClick={onOpenFree}>공짜로 열기</button> : b.passLeft && <p className="muted" style={{ margin: 0, fontSize: 17 }}>이번 달에 하루는 빠져도 돼요</p>}
       </div>
     </Page>
   )

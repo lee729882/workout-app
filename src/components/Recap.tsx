@@ -4,7 +4,7 @@ import { toPng } from 'html-to-image'
 import { GRADE_COLOR } from '../data/rewards'
 import { fromKey, toKey } from '../lib/date'
 import { useStore } from '../lib/store'
-import { PigArt } from './Characters'
+import { Pig } from './Art'
 
 /** 'YYYY-MM' 달의 날짜 목록 */
 const monthDays = (month: string) => {
@@ -28,34 +28,19 @@ function useRecap(month: string) {
   }
 }
 
-/** 오늘 화면에 뜨는 작은 카드 → 누르면 결산 */
-export default function RecapCard({ month }: { month: string }) {
-  const [open, setOpen] = useState(false)
-  const m = Number(month.slice(5))
-  return (
-    <>
-      <button className="between" onClick={() => setOpen(true)} style={{ border: 0, borderRadius: 14, padding: '14px', background: 'var(--note)', textAlign: 'left' }}>
-        <b style={{ fontWeight: 800 }}>{m}월 결산이 나왔어요</b>
-        <span style={{ fontWeight: 700 }}>보기</span>
-      </button>
-      {open && <RecapSheet month={month} onClose={() => setOpen(false)} />}
-    </>
-  )
-}
-
 export function RecapSheet({ month, onClose }: { month: string; onClose: () => void }) {
   const r = useRecap(month)
   const ref = useRef<HTMLDivElement>(null)
   const [saving, setSaving] = useState(false)
   const m = Number(month.slice(5))
   const rate = r.planned ? r.stamped / r.planned : 0
-  const headline = rate >= 0.9 ? '한 달 동안 정말 잘했어!' : rate >= 0.6 ? '꾸준히 잘 해냈어요!' : r.stamped ? '시작이 반이에요!' : '다음 달엔 같이 해봐요'
+  const headline = rate >= 0.9 ? '정말 잘했어!' : rate >= 0.6 ? '꾸준했어!' : r.stamped ? '시작이 반!' : '다음 달엔 해보자'
 
   const save = async () => {
     if (!ref.current) return
     setSaving(true)
     try {
-      const url = await toPng(ref.current, { pixelRatio: 2, backgroundColor: '#2E5A52' })
+      const url = await toPng(ref.current, { pixelRatio: 2, backgroundColor: '#DDE9DC' })
       const name = `오운완-${month}-결산.png`
       const blob = await (await fetch(url)).blob()
       const file = new File([blob], name, { type: 'image/png' })
@@ -77,11 +62,11 @@ export function RecapSheet({ month, onClose }: { month: string; onClose: () => v
 
   return (
     <div className="sheet-bg" onClick={onClose}>
-      <div className="sheet" role="dialog" aria-modal="true" aria-label={`${m}월 결산`} onClick={(e) => e.stopPropagation()} style={{ background: 'var(--green)' }}>
+      <div className="sheet" role="dialog" aria-modal="true" aria-label={`${m}월 결산`} onClick={(e) => e.stopPropagation()} style={{ background: 'var(--wall)' }}>
         <div ref={ref} style={{ padding: '18px 6px 10px' }}>
           <div className="card" style={{ padding: '22px 18px', display: 'flex', flexDirection: 'column', gap: 14, overflow: 'hidden' }}>
             <div className="muted small">{fromKey(`${month}-01`).getFullYear()}년 {m}월 결산</div>
-            <div className="between"><div className="title" style={{ fontSize: 28 }}>{headline}</div><PigArt size={92} pose={rate >= 0.6 ? 'cheer' : 'stand'} /></div>
+            <div className="between"><div className="title" style={{ fontSize: 28 }}>{headline}</div><Pig w={104} pose={rate >= 0.6 ? 'cheer' : 'wave'} /></div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
               <Stat label="완료 도장" value={<><span style={{ color: 'var(--stamp)' }}>{r.stamped}</span> <span className="muted" style={{ fontSize: 16 }}>/ {r.planned}</span></>} />
               <Stat label="추가 운동" value={`${r.extras}번`} />
@@ -101,7 +86,7 @@ export function RecapSheet({ month, onClose }: { month: string; onClose: () => v
           </div>
         </div>
         <button className="btn" disabled={saving} onClick={save}>{saving ? '만드는 중' : '이미지로 저장'}</button>
-        <button className="btn ghost" style={{ minHeight: 44 }} onClick={onClose}>닫기</button>
+        <button className="btn text" onClick={onClose}>닫기</button>
       </div>
     </div>
   )

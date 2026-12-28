@@ -1,155 +1,159 @@
+// 홈: 돼지 방. 할 일은 돼지가 말로 하고, 버튼은 하나만.
 import { useState } from 'react'
-import { KIND_LABEL, KIND_SHORT, PLAN_BY_DATE, isWorkout, type DayPlan } from '../data/plan'
-import { WEEKLY_GOAL } from '../data/rewards'
-import { roomProgress } from '../data/room'
-import { dow, fromKey, longLabel, shortLabel, todayKey, weekStart } from '../lib/date'
+import { PLAN_BY_DATE, isWorkout, type DayPlan, type Kind } from '../data/plan'
+import { EXTRA_POINTS } from '../data/rewards'
+import { dow, fromKey, todayKey } from '../lib/date'
 import { weekDays } from '../lib/schedule'
-import { useStore, type WorkoutRequest } from '../lib/store'
-import { eul, eulga } from '../lib/text'
-import { workoutMeta, workoutTitle } from '../lib/title'
-import RecapCard from '../components/Recap'
-import { AttendanceTile } from '../components/Attendance'
-import { Face } from '../components/Characters'
-import { RequestBar, WorkoutPage } from '../components/DayDetail'
-import { GameTile } from '../components/Games'
+import { gameStatus, useStore, type WorkoutRequest } from '../lib/store'
+import { Art, Bubble, GrowBar, Pig, usePig, type Pose } from '../components/Art'
+import { AttendancePage, useBoard } from '../components/Attendance'
+import { RequestSheet, WorkoutPage } from '../components/DayDetail'
+import { GamesSheet } from '../components/Games'
+import { PigPage } from '../components/Growth'
 import { IconMenu, IconNext } from '../components/Icons'
 import InstallBanner from '../components/InstallBanner'
 import PushCard from '../components/PushCard'
-import { RoomPage, RoomScene } from '../components/Room'
-import SettingsSheet from '../components/Settings'
+import { RecapSheet } from '../components/Recap'
+
+const SAY: Record<Kind, string> = { rest: '', recovery: '', upper: '상체', lower: '하체', cardio: '유산소', treadmill: '런닝', upperWalk: '상체랑 런닝', lowerWalk: '하체랑 런닝' }
+const SEEN = 'oww.said.seen'
 
 export default function Today({ onOpenFree }: { onOpenFree?: () => void }) {
-  const { balance, requests, planOn, nextWorkout, whyNot, requestFor, hasWorkout } = useStore()
+  const store = useStore()
+  const { balance, requests, planOn, whyNot, requestFor, moveWorkout, signOut } = store
   const today = todayKey()
   const plan = planOn(today)
-  const next = nextWorkout(today)
-  const todayHasWorkout = !!plan && isWorkout(plan.kind)
-  const recapMonth = recapMonthFor(today)
-  const [page, setPage] = useState<'list' | 'room' | 'menu' | null>(null)
+  const work = !!plan && isWorkout(plan.kind)
+  const status = requestFor(today)?.status
+  const pig = usePig()
+  const board = useBoard()
+  const [page, setPage] = useState<'list' | 'pig' | 'menu' | 'gift' | 'game' | 'extra' | 'recap' | null>(null)
+  const [busy, setBusy] = useState(false)
+  const close = () => setPage(null)
 
-  const wk = weekStart(today)
-  const doneThisWeek = new Set(requests.filter((r) => r.status === 'approved' && weekStart(r.date) === wk && hasWorkout(r.date)).map((r) => r.date)).size
+  // 신님 한마디: 최근 일주일 안에 온 것. 한 번 보면 접히고, 창문을 누르면 다시 보여요
+  const said = lastSaid(requests, today)
+  const [seen, setSeen] = useState(() => {
+    try {
+      return localStorage.getItem(SEEN)
+    } catch {
+      return null
+    }
+  })
+  const [peek, setPeek] = useState(false)
+  const saying = said && (peek || seen !== said.id)
+  const tapWindow = () => {
+    if (!said) return
+    if (saying) {
+      setSeen(said.id)
+      setPeek(false)
+      try {
+        localStorage.setItem(SEEN, said.id)
+      } catch {
+        /* noop */
+      }
+    } else setPeek(true)
+  }
 
   // 오늘 운동이 없으면: 이번 주에 못 한 운동 → 오늘 하기, 없으면 이번 주 남은 운동 → 미리 하기
   const free = (d: string) => {
     const p = planOn(d)
-    const r = requestFor(d)
-    return p && isWorkout(p.kind) && r?.status !== 'pending' && r?.status !== 'approved' && !whyNot(p, today, today) ? p : undefined
+    const st = requestFor(d)?.status
+    return p && isWorkout(p.kind) && st !== 'pending' && st !== 'approved' && !whyNot(p, today, today) ? p : undefined
   }
   const week = weekDays(today)
-  const missed = todayHasWorkout ? undefined : week.filter((d) => d < today).map(free).find(Boolean)
-  const ahead = todayHasWorkout || missed ? undefined : week.filter((d) => d > today).map(free).find(Boolean)
+  const idle = !work && !status
+  const missed = idle ? week.filter((d) => d < today).map(free).find(Boolean) : undefined
+  const ahead = idle && !missed ? week.filter((d) => d > today).map(free).find(Boolean) : undefined
+  const pull = (p: DayPlan) => {
+    const lines = [`${dow(p.date)}요일 ${SAY[p.kind]}, 오늘 할까요?`]
+    if (PLAN_BY_DATE[today]?.kind === 'recovery') lines.push('나이트 다음 날이니까 몸이 괜찮을 때만 해요.')
+    if (!window.confirm(lines.join('\n'))) return
+    setBusy(true)
+    moveWorkout(p.origin ?? p.date, today)
+      .then(close, () => undefined)
+      .finally(() => setBusy(false))
+  }
 
-  const todayReq = requestFor(today)
-  const approved = requests.filter((r) => r.status === 'approved').length
-  const room = roomProgress(approved)
-  const title = !plan
-    ? '오늘은 계획이 없어요'
-    : isWorkout(plan.kind)
-      ? workoutTitle(plan)
-      : plan.movedTo
-        ? '오늘 운동은 옮겼어요'
-        : plan.kind === 'recovery'
-          ? '오늘은 회복하는 날'
-          : '오늘은 쉬는 날'
+  let pose: Pose = 'wave'
+  let say = ''
+  if (status === 'approved') [pose, say] = ['cheer', '뿌듯해!']
+  else if (status === 'pending') [pose, say] = ['cheer', '신님, 나 했어!']
+  else if (status === 'rejected') [pose, say] = ['tired', '다시 해볼까?']
+  else if (work) say = plan.kind.endsWith('Walk') ? `${SAY[plan.kind]}!` : `오늘은 ${SAY[plan.kind]}!`
+  else if (missed) say = `못 한 ${SAY[missed.kind]} 할까?`
+  else [pose, say] = ['sleep', '쿨쿨…']
+  const night = pose === 'sleep'
+
+  const game = gameStatus(store, today)
+  const recapMonth = recapMonthFor(today)
 
   return (
-    <main style={{ paddingBottom: 'calc(84px + var(--safe-b))' }}>
-      <div className="scene">
-        <button onClick={() => setPage('room')} aria-label="우리 방 보기" style={{ display: 'block', width: '100%', padding: 0, border: 0, background: 'none' }}>
-          <RoomScene approved={approved} pose={todayHasWorkout && todayReq?.status !== 'approved' ? 'cheer' : 'stand'} />
+    <main>
+      <div className={`room${night ? ' night' : ''}`}>
+        <button className="obj room-window" onClick={tapWindow} aria-label={said ? '신님 한마디 보기' : '창문'}>
+          <Art name={night && !saying ? 'window-night' : 'window-day'} w="100%" />
         </button>
-        <div className="scene-bar">
-          <span>{longLabel(today)}</span>
-          <span>{balance}P</span>
-          <button className="icon-btn" aria-label="메뉴" onClick={() => setPage('menu')}><IconMenu /></button>
+        <div className="room-shelf">
+          <Art name="shelf" w="100%" />
+          <i role="img" aria-label="우리 사진" />
         </div>
-        <div className="bubble"><span>{bubbleFor(plan, todayReq?.status === 'approved', requests, today)}</span></div>
+        <button className={`obj room-gift${board.freeBoxes ? ' dot' : ''}`} onClick={() => setPage('gift')} aria-label={`출석 선물${board.freeBoxes ? ', 무료 상자 있음' : ''}`}><Art name="gift" w="100%" /></button>
+        <button className={`obj room-game${game.canPlay ? ' dot' : ''}`} onClick={() => setPage('game')} aria-label={`오늘의 게임${game.canPlay ? ', 아직 안 함' : ''}`}><Art name="capsule" w="100%" /></button>
+        <Art name="rug" className="room-rug" />
+        <button className="obj room-pig" onClick={() => setPage('pig')} aria-label={`${pig.name}, 성장 보기`}><Pig pose={pose} w="100%" /></button>
+        <Bubble className="room-bubble">{say}</Bubble>
+        {saying && <Bubble className="room-say" tail={4}>{said.text}</Bubble>}
+
+        <div className="room-top">
+          <button onClick={() => setPage('pig')} aria-label={`${pig.name}, 성장 보기`}>
+            {pig.name}
+            <GrowBar value={pig.progress} />
+          </button>
+          <span style={{ display: 'flex', alignItems: 'center' }}>
+            <b style={{ fontSize: 20 }} aria-label={`${balance}포인트`}>{balance}</b>
+            <button className="icon-btn" aria-label="메뉴" onClick={() => setPage('menu')}><IconMenu size={27} /></button>
+          </span>
+        </div>
+
+        {(missed || (work && (!status || status === 'rejected'))) && (
+          <div className="room-go">
+            <button className="btn" style={{ minWidth: 250 }} disabled={busy} onClick={() => (missed ? pull(missed) : setPage('list'))}>{missed ? '오늘 하기' : '운동하러 가기'}</button>
+          </div>
+        )}
       </div>
 
-      <div className="screen under" style={{ paddingBottom: 20 }}>
-        <div>
-          <h1 className="title">{title}</h1>
-          <div className="muted" style={{ fontSize: 15, marginTop: 5, lineHeight: 1.5 }}>
-            {todayHasWorkout && plan ? workoutMeta(plan) : plan?.note ?? (next ? `다음 운동은 ${shortLabel(next.date)} ${KIND_LABEL[next.kind]}` : '푹 쉬는 것도 운동이에요')}
+      {page === 'list' && plan && <WorkoutPage plan={plan} today={today} onClose={close} />}
+      {page === 'pig' && <PigPage onClose={close} />}
+      {page === 'gift' && <AttendancePage onClose={close} onOpenFree={() => onOpenFree?.()} />}
+      {page === 'game' && <GamesSheet onClose={close} />}
+      {page === 'extra' && plan && <RequestSheet plan={plan} extra onClose={close} />}
+      {page === 'recap' && recapMonth && <RecapSheet month={recapMonth} onClose={close} />}
+      {page === 'menu' && (
+        <div className="sheet-bg" onClick={close}>
+          <div className="sheet" role="dialog" aria-modal="true" aria-label="메뉴" onClick={(e) => e.stopPropagation()}>
+            <div className="list">
+              {plan && idle && <button onClick={() => setPage('extra')}><b>쉬는 날인데 운동했어</b><span>+{EXTRA_POINTS}P</span></button>}
+              {ahead && <button disabled={busy} onClick={() => pull(ahead)}><b>{dow(ahead.date)}요일 {SAY[ahead.kind]} 미리 하기</b><IconNext size={20} /></button>}
+              {recapMonth && <button onClick={() => setPage('recap')}><b>{Number(recapMonth.slice(5))}월 결산</b><IconNext size={20} /></button>}
+              <button onClick={() => signOut()}><b>나가기</b></button>
+            </div>
+            <InstallBanner />
+            <PushCard />
           </div>
         </div>
-
-        {missed && <QuickMove plan={missed} today={today} title="못 한 운동이 있어요" action="오늘 하기" />}
-        {ahead && <QuickMove plan={ahead} today={today} title="미리 해둘 수도 있어요" action="미리 하기" />}
-        {plan && <RequestBar plan={plan} today={today} onList={() => setPage('list')} />}
-        {/* 강도·안전 안내는 운동 목록에 있어요 */}
-        {todayHasWorkout && plan?.note && todayReq?.status !== 'approved' && <div className="note"><b>{plan.note}</b></div>}
-
-        <div>
-          <div className="halves">
-            <AttendanceTile onOpenFree={() => onOpenFree?.()} />
-            <GameTile />
-          </div>
-          <div className="list" style={{ borderTop: 0 }}>
-            <button onClick={() => setPage('room')}>
-              <b>우리 방 {room.have}개</b>
-              <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>{room.next ? `${room.left}번 더 하면 ${room.next.name}` : '다 모았어요'}<IconNext size={18} /></span>
-            </button>
-          </div>
-        </div>
-        <WeekStrip today={today} doneThisWeek={doneThisWeek} />
-        {recapMonth && <RecapCard month={recapMonth} />}
-        <InstallBanner />
-        <PushCard who="user" />
-      </div>
-
-      {page === 'list' && plan && <WorkoutPage plan={plan} today={today} onClose={() => setPage(null)} />}
-      {page === 'room' && <RoomPage onClose={() => setPage(null)} />}
-      {page === 'menu' && <SettingsSheet onClose={() => setPage(null)} />}
+      )}
     </main>
   )
 }
 
-/** 신의 말풍선: 최근 일주일 안에 관리자가 남긴 한마디, 없으면 오늘에 맞는 말 */
-function bubbleFor(plan: DayPlan | undefined, done: boolean, requests: WorkoutRequest[], today: string) {
-  const last = [...requests].reverse().find((r) => r.status !== 'pending' && r.comment?.trim())
-  if (last && fromKey(today).getTime() - fromKey(last.date).getTime() <= 7 * 86400000) return last.comment!.trim()
-  if (done) return '오늘 최고였어. 이제 쉬어!'
-  if (!plan) return '오늘도 반가워!'
-  if (plan.kind === 'recovery') return '나이트 고생했어. 푹 자!'
-  if (!isWorkout(plan.kind)) return '오늘은 푹 쉬어. 물은 많이!'
-  const k = KIND_LABEL[plan.kind]
-  return `오늘은 ${k}${eulga(k)} 기다려!`
+function lastSaid(requests: WorkoutRequest[], today: string) {
+  const r = [...requests].reverse().find((x) => x.status !== 'pending' && x.comment?.trim())
+  if (!r || fromKey(today).getTime() - fromKey(r.date).getTime() > 7 * 86400000) return null
+  return { id: `${r.id}:${r.status}`, text: r.comment!.trim() }
 }
 
-/** 이번 주 7일: 한 날, 운동 있는 날, 오늘 */
-function WeekStrip({ today, doneThisWeek }: { today: string; doneThisWeek: number }) {
-  const { planOn, requestFor } = useStore()
-  const toBonus = Math.max(0, WEEKLY_GOAL - doneThisWeek)
-  return (
-    <div>
-      <div className="between small" style={{ marginBottom: 10 }}>
-        <b style={{ fontSize: 16, fontWeight: 800 }}>이번 주 {Math.min(doneThisWeek, WEEKLY_GOAL)} / {WEEKLY_GOAL}</b>
-        <span className="muted">{toBonus ? `${toBonus}번 더 하면 보너스` : '보너스 받았어요'}</span>
-      </div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: 4, textAlign: 'center' }}>
-        {weekDays(today).map((d) => {
-          const p = planOn(d)
-          const st = requestFor(d)?.status
-          const work = !!p && isWorkout(p.kind)
-          const isToday = d === today
-          return (
-            <div key={d} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 5, padding: '9px 0', borderRadius: 12, background: isToday ? 'var(--green)' : work ? 'var(--mint)' : 'transparent', color: isToday ? '#fff' : 'var(--ink)' }}>
-              <span style={{ fontSize: 13, color: isToday ? '#fff' : 'var(--muted)' }}>{dow(d)}</span>
-              <span style={{ fontSize: 16, fontWeight: work ? 900 : 500 }}>{fromKey(d).getDate()}</span>
-              <span style={{ height: 24, fontSize: 12, fontWeight: 700, display: 'flex', alignItems: 'center', whiteSpace: 'nowrap' }}>
-                {st === 'approved' ? <Face who="user" size={24} /> : st === 'pending' ? '확인 중' : work && p ? KIND_SHORT[p.kind] : ''}
-              </span>
-            </div>
-          )
-        })}
-      </div>
-    </div>
-  )
-}
-
-/** 결산 카드를 보여줄 달: 그 달 마지막 날 ~ 다음 달 3일 */
+/** 결산을 보여줄 달: 그 달 마지막 날 ~ 다음 달 3일 */
 function recapMonthFor(today: string): string | null {
   const d = fromKey(today)
   const last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()
@@ -159,31 +163,4 @@ function recapMonthFor(today: string): string | null {
     return `${prev.getFullYear()}-${String(prev.getMonth() + 1).padStart(2, '0')}`
   }
   return null
-}
-
-function QuickMove({ plan, today, title, action }: { plan: DayPlan; today: string; title: string; action: string }) {
-  const { moveWorkout } = useStore()
-  const [busy, setBusy] = useState(false)
-  const origin = plan.origin ?? plan.date
-  const base = PLAN_BY_DATE[today]
-
-  const go = async () => {
-    const k = KIND_LABEL[plan.kind]
-    const lines = [`${shortLabel(plan.date)} ${k}${eul(k)} 오늘 할까요?`]
-    if (base?.kind === 'recovery') lines.push('', '오늘은 나이트 다음 회복하는 날이에요. 몸이 괜찮을 때만 해주세요.')
-    if (PLAN_BY_DATE[origin]?.place === 'parents' && base?.place !== 'parents') lines.push('', '본가가 아닌 날이라 집에서 할 수 있는 운동으로 바뀌어요.')
-    if (!window.confirm(lines.join('\n'))) return
-    setBusy(true)
-    moveWorkout(origin, today).catch(() => setBusy(false))
-  }
-
-  return (
-    <div className="between" style={{ background: 'var(--note)', borderRadius: 14, padding: '12px 12px 12px 14px' }}>
-      <div style={{ minWidth: 0 }}>
-        <div style={{ fontWeight: 800, fontSize: 16 }}>{title}</div>
-        <div className="muted small" style={{ marginTop: 2 }}>{shortLabel(plan.date)} {KIND_LABEL[plan.kind]}</div>
-      </div>
-      <button className="btn sm dark" disabled={busy} onClick={go}>{action}</button>
-    </div>
-  )
 }

@@ -47,7 +47,7 @@ export const REWARD_BY_ID: Record<string, Reward> = Object.fromEntries(REWARDS.m
 
 export const GRADE_LABEL: Record<Grade, string> = { common: '일반', rare: '레어', legend: '전설' }
 /** 위에 흰 글씨를 올리는 진한 색 */
-export const GRADE_COLOR: Record<Grade, string> = { common: '#5B6965', rare: '#3F63B8', legend: '#8A5A00' }
+export const GRADE_COLOR: Record<Grade, string> = { common: '#6B7A5E', rare: '#C0503F', legend: '#94650A' }
 
 const total = (list: Reward[]) => list.reduce((s, r) => s + r.weight, 0)
 

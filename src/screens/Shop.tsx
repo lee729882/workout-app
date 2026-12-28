@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import BoxOpening, { type Phase } from '../components/BoxOpening'
-import { GiftArt, GodBody } from '../components/Characters'
-import { BOX_PRICE, GRADE_COLOR, GRADE_LABEL, PITY, REWARD_BY_ID, gradeOdds, percent, type Grade, type Reward } from '../data/rewards'
+import { Art } from '../components/Art'
+import { IconInfo } from '../components/Icons'
+import { BOX_PRICE, GRADE_COLOR, PITY, REWARD_BY_ID, percent, type Grade, type Reward } from '../data/rewards'
 import { useStore } from '../lib/store'
 
 const SHAKE_MS = 1100
@@ -75,52 +76,42 @@ export default function Shop({ onGoCoupons, freeTick = 0 }: { onGoCoupons?: () =
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [freeTick])
 
+  const free = freeBoxes > 0
+  const short = !free && balance < price
   return (
-    <main style={{ paddingBottom: 'calc(84px + var(--safe-b))' }}>
-      <div className="scene">
-        <ShopScene />
-        <div className="scene-bar" style={{ right: 20 }}>
-          <h1 className="title" style={{ fontSize: 22 }}>상점</h1>
-          <span>{balance}P</span>
-        </div>
+    <main className="shop">
+      <div className="shop-top">
+        <button className="icon-btn" aria-label="나올 수 있는 선물 보기" onClick={() => setShowOdds(true)}><IconInfo size={26} /></button>
+        <b aria-label={`${balance}포인트`}>{balance}</b>
       </div>
-      <div className="screen under" style={{ paddingBottom: 20, gap: 14 }}>
-        {freeBoxes > 0 && (
-          <button className="btn" style={{ minHeight: 60 }} disabled={!!phase} onClick={() => open(true)}>무료 상자 열기 ({freeBoxes}개)</button>
-        )}
-        <button className={freeBoxes > 0 ? 'btn ghost' : 'btn'} style={{ minHeight: 60 }} disabled={balance < price || !!phase} onClick={() => open()}>
-          {balance < price ? `${price - balance}P 더 모으면 열 수 있어요` : `상자 열기 ${price}P`}
+      <Art name="awning" w="100%" />
+      <div className="shop-desk">
+        <Art name="god" alt="가게 주인 신님" className="alive" />
+        <Art name="gift" alt="선물 상자" className="alive" />
+      </div>
+      <div className="shop-counter">
+        <button className="btn" style={{ minWidth: 250 }} disabled={short || !!phase} onClick={() => open(free)}>
+          {free ? '공짜로 열기' : short ? `${price - balance}P 더 모으기` : `${price}P로 열기`}
         </button>
-        {discounts > 0 && <div className="note">할인권 {discounts}장이 있어서 {BOX_PRICE}P 대신 {price}P예요.</div>}
-
-        <div className="between" style={{ fontSize: 15, padding: '6px 0 14px', borderBottom: '1px solid var(--line)' }}>
-          <b style={{ fontWeight: 700 }}>{PITY - pity <= 1 ? '이번엔 레어 이상이 꼭 나와요' : `${PITY - pity}번 안에 레어 이상이 꼭 나와요`}</b>
-          <span className="muted" style={{ whiteSpace: 'nowrap' }}>{pity} / {PITY}</span>
-        </div>
-
-        {/* 등급마다 한 줄. 누르면 상품별 확률 */}
-        <div className="list" style={{ borderTop: 0, marginTop: -14 }}>
-          {(['legend', 'rare', 'common'] as Grade[]).map((g) => {
-            const list = rewards.filter((x) => x.grade === g)
-            if (!list.length) return null
-            return (
-              <button key={g} onClick={() => setShowOdds(!showOdds)} aria-expanded={showOdds} style={{ alignItems: 'flex-start', gap: 14, padding: '14px 0' }}>
-                <div style={{ width: 62, flex: 'none' }}>
-                  <b style={{ color: GRADE_COLOR[g] }}>{GRADE_LABEL[g]}</b>
-                  <div className="muted small" style={{ marginTop: 3 }}>{gradeOdds(g, rewards)}%</div>
-                </div>
-                <div style={{ flex: 1, fontSize: 15, lineHeight: 1.6 }}>
-                  {showOdds
-                    ? list.map((x) => (
-                        <div key={x.id} className="between"><span style={{ color: 'var(--ink)', fontSize: 15 }}>{x.refund ? `꽝, ${x.refund}P 돌려줌` : x.name}</span><span>{percent(x.weight, rewards)}%</span></div>
-                      ))
-                    : list.map((x) => (x.refund ? `꽝은 ${x.refund}P 돌려줌` : x.name)).join(', ')}
-                </div>
-              </button>
-            )
-          })}
-        </div>
       </div>
+
+      {showOdds && (
+        <div className="sheet-bg" onClick={() => setShowOdds(false)}>
+          <div className="sheet" role="dialog" aria-modal="true" aria-label="나올 수 있는 선물" onClick={(e) => e.stopPropagation()}>
+            <p className="muted" style={{ margin: 0, fontSize: 17 }}>{PITY - pity <= 1 ? '이번엔 레어 이상!' : `${PITY - pity}번 안에 레어 이상`}</p>
+            <div className="list">
+              {(['legend', 'rare', 'common'] as Grade[]).flatMap((g) =>
+                rewards.filter((x) => x.grade === g).map((x) => (
+                  <div key={x.id} style={{ minHeight: 50 }}>
+                    <b>{x.refund ? '꽝' : x.name}</b>
+                    <span style={{ color: GRADE_COLOR[g] }}>{percent(x.weight, rewards)}%</span>
+                  </div>
+                )),
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {phase && (
         <BoxOpening
@@ -140,19 +131,5 @@ export default function Shop({ onGoCoupons, freeTick = 0 }: { onGoCoupons?: () =
         />
       )}
     </main>
-  )
-}
-
-function ShopScene() {
-  return (
-    <svg viewBox="0 24 390 294" role="img" aria-label="신이 지키는 상점" style={{ display: 'block', width: '100%', height: 'auto' }}>
-      <rect width="390" height="318" fill="var(--green)" />
-      <rect y="86" width="390" height="34" fill="#fff" />
-      {Array.from({ length: 7 }, (_, i) => <rect key={i} x={i * 56} y="86" width="28" height="34" fill="#D8452E" />)}
-      {Array.from({ length: 14 }, (_, i) => <circle key={i} cx={14 + i * 28} cy="120" r="14" fill={i % 2 ? '#fff' : '#D8452E'} />)}
-      <GodBody x={36} y={146} />
-      <rect y="252" width="390" height="66" fill="#B9803A" /><rect y="246" width="390" height="12" fill="#D9A55B" />
-      <GiftArt x={216} y={150} s={1.12} />
-    </svg>
   )
 }
