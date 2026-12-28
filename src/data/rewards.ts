@@ -35,7 +35,7 @@ export const REWARDS: Reward[] = [
   { id: 'letter', name: '손편지 받기권', desc: '정성 가득 손편지 한 통', grade: 'rare', weight: 15, stub: '편지' },
   { id: 'date', name: '연차 데이트권', desc: '원하는 날 연차 쓰고 하루 종일 데이트', grade: 'legend', weight: 4, stub: '데이트' },
   { id: 'trip', name: '1박 여행 계획권', desc: '같이 갈 1박 여행을 계획해요', grade: 'legend', weight: 2, stub: '여행' },
-  { id: 'wish', name: '소원권', desc: '관리자가 들어줄 수 있는 소원 하나', grade: 'legend', weight: 1, stub: '소원' },
+  { id: 'wish', name: '소원권', desc: '신님이 들어줄 수 있는 소원 하나', grade: 'legend', weight: 1, stub: '소원' },
   // 상점에서 뺀 상품 (예전에 받은 쿠폰 표시용)
   { id: 'game120', name: '게임하기권 2시간', desc: '눈치 안 보고 게임 2시간', grade: 'rare', weight: 0, stub: '게임 2h', active: false },
   { id: 'stream', name: '방송하기권 2시간', desc: '하고 싶은 날 방송 2시간', grade: 'rare', weight: 0, stub: '방송 2h', active: false },
@@ -46,7 +46,8 @@ export const isActive = (r: Reward) => r.active !== false
 export const REWARD_BY_ID: Record<string, Reward> = Object.fromEntries(REWARDS.map((r) => [r.id, r]))
 
 export const GRADE_LABEL: Record<Grade, string> = { common: '일반', rare: '레어', legend: '전설' }
-export const GRADE_COLOR: Record<Grade, string> = { common: '#C9D9A6', rare: '#C9C9E8', legend: '#F6D77B' }
+/** 위에 흰 글씨를 올리는 진한 색 */
+export const GRADE_COLOR: Record<Grade, string> = { common: '#5B6965', rare: '#3F63B8', legend: '#8A5A00' }
 
 const total = (list: Reward[]) => list.reduce((s, r) => s + r.weight, 0)
 

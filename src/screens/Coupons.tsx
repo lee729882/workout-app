@@ -1,12 +1,13 @@
 import { useState, type ReactNode } from 'react'
-import { GRADE_COLOR, GRADE_LABEL } from '../data/rewards'
+import { PigArt } from '../components/Characters'
+import { GRADE_COLOR } from '../data/rewards'
 import { shortLabel, toKey, todayKey } from '../lib/date'
 import { useStore, type Coupon, type CouponStatus } from '../lib/store'
 
 const TABS: { id: CouponStatus; label: string }[] = [
-  { id: 'owned', label: '보유' },
-  { id: 'requested', label: '요청 중' },
-  { id: 'used', label: '사용 완료' },
+  { id: 'owned', label: '가진 것' },
+  { id: 'requested', label: '기다리는 중' },
+  { id: 'used', label: '쓴 것' },
 ]
 
 export default function Coupons() {
@@ -16,23 +17,27 @@ export default function Coupons() {
   const list = coupons.filter((c) => c.status === tab).reverse()
 
   return (
-    <main className="screen">
-      <h1 className="title">내 쿠폰함</h1>
-      <p className="muted small" style={{ margin: '-6px 0 0' }}>'쓸래요'를 누르면 관리자에게 알림이 가요</p>
-      <div className="seg" role="tablist">
-        {TABS.map((t) => (
-          <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}>
-            {t.label} {coupons.filter((c) => c.status === t.id).length}
-          </button>
-        ))}
+    <main style={{ background: 'var(--mint)', minHeight: 'calc(100dvh / var(--zoom, 1))', paddingBottom: 'calc(96px + var(--safe-b))' }}>
+      <div style={{ background: 'var(--green)', color: '#fff', padding: 'calc(18px + var(--safe-t)) 20px 0' }}>
+        <h1 className="title" style={{ fontSize: 24, marginBottom: 10 }}>쿠폰함</h1>
+        <div className="seg light" role="tablist">
+          {TABS.map((t) => (
+            <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}>
+              {t.label} {coupons.filter((c) => c.status === t.id).length}
+            </button>
+          ))}
+        </div>
       </div>
 
-      {list.length === 0 && (
-        <div className="empty">{tab === 'owned' ? '아직 쿠폰이 없어요. 상점에서 박스를 열어보세요!' : '비어 있어요'}</div>
-      )}
-      {list.map((c) => (
-        <Ticket key={c.id} coupon={c} onUse={() => setUsing(c)} />
-      ))}
+      <div style={{ padding: '20px 20px 0', display: 'flex', flexDirection: 'column', gap: 12 }}>
+        {list.length === 0 && (
+          <div className="empty" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14 }}>
+            <PigArt size={120} pose={tab === 'owned' ? 'sad' : 'stand'} />
+            {tab === 'owned' ? '아직 쿠폰이 없어요. 상점에서 상자를 열어보세요.' : tab === 'requested' ? '기다리는 쿠폰이 없어요.' : '아직 쓴 쿠폰이 없어요.'}
+          </div>
+        )}
+        {list.map((c) => <Ticket key={c.id} coupon={c} onUse={() => setUsing(c)} />)}
+      </div>
 
       {using && <UseSheet coupon={using} onClose={() => setUsing(null)} />}
     </main>
@@ -45,26 +50,20 @@ export function Ticket({ coupon, onUse, action }: { coupon: Coupon; onUse?: () =
   const r = rewardOf(coupon)
   if (!r) return null
   return (
-    <div className="ticket" style={{ opacity: coupon.status === 'used' ? 0.6 : 1 }}>
-      <div className="stub" style={{ background: GRADE_COLOR[r.grade] }}>
-        <span style={{ fontSize: 11 }}>{GRADE_LABEL[r.grade]}</span>
-        <span className="hand" style={r.stub.length > 3 ? { fontSize: 19 } : undefined}>{r.stub}</span>
-      </div>
-      <span className="notch" style={{ top: -8 }} />
-      <span className="notch" style={{ bottom: -8 }} />
-      <div style={{ flex: 1, padding: '14px 14px 12px', minWidth: 0 }}>
-        <div style={{ fontWeight: 700, fontSize: 16 }}>{r.name}</div>
-        <div className="muted" style={{ fontSize: 12, marginTop: 2 }}>{r.desc}</div>
+    <div className="ticket" style={{ opacity: coupon.status === 'used' ? 0.65 : 1 }}>
+      <div className="stub" style={{ background: GRADE_COLOR[r.grade], fontSize: r.stub.length > 4 ? 17 : undefined }}>{r.stub}</div>
+      <div className="ticket-body">
+        <div style={{ fontWeight: 800, fontSize: 17, lineHeight: 1.35 }}>{r.name}</div>
+        <div className="muted small" style={{ marginTop: 3, lineHeight: 1.45 }}>{r.desc}</div>
         <div className="ticket-foot">
-          <span className="muted" style={{ fontSize: 11, whiteSpace: 'nowrap' }}>
-            {coupon.wantDate ? `${shortLabel(coupon.wantDate)} 사용${coupon.status === 'used' ? '' : ' 희망'}` : `받은 날 ${shortLabel(toKey(new Date(coupon.at)))}`}
+          <span className="muted small" style={{ whiteSpace: 'nowrap' }}>
+            {coupon.wantDate ? `${shortLabel(coupon.wantDate)}에 ${coupon.status === 'used' ? '씀' : '쓰고 싶어요'}` : `${shortLabel(toKey(new Date(coupon.at)))}에 받음`}
           </span>
           {action ??
             (coupon.status === 'owned' ? (
-              <button className="btn sm" onClick={onUse}>쓸래요</button>
+              <button className="btn sm dark" onClick={onUse}>쓸래요</button>
             ) : coupon.status === 'requested' ? (
-              <span className="row" style={{ gap: 6 }}>
-                <span className="chip solid" style={{ background: 'var(--note)' }}>확인 중</span>
+              <span>
                 <button
                   className="btn sm ghost"
                   disabled={canceling}
@@ -78,7 +77,7 @@ export function Ticket({ coupon, onUse, action }: { coupon: Coupon; onUse?: () =
                 </button>
               </span>
             ) : (
-              <span className="stamp" style={{ width: 40, height: 40, fontSize: 13 }}>사용</span>
+              <span className="chip solid">다 썼어요</span>
             ))}
         </div>
       </div>
@@ -92,9 +91,9 @@ function UseSheet({ coupon, onClose }: { coupon: Coupon; onClose: () => void }) 
   return (
     <div className="sheet-bg" onClick={onClose}>
       <div className="sheet" role="dialog" aria-modal="true" aria-label="쿠폰 쓰기" onClick={(e) => e.stopPropagation()}>
-        <h2 className="hand" style={{ fontSize: 28, margin: 0 }}>{rewardOf(coupon)?.name} 쓸래요</h2>
+        <h2 className="title">{rewardOf(coupon)?.name}<br />언제 쓸까요?</h2>
         <label className="field">
-          언제 쓰고 싶어요?
+          쓰고 싶은 날
           <input type="date" value={date} min={todayKey()} onChange={(e) => setDate(e.target.value)} />
         </label>
         <div className="row">
@@ -107,7 +106,7 @@ function UseSheet({ coupon, onClose }: { coupon: Coupon; onClose: () => void }) 
               requestCoupon(coupon.id, date).then(onClose, () => undefined)
             }}
           >
-            관리자에게 요청
+            신님한테 말하기
           </button>
         </div>
       </div>

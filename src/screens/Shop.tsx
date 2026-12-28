@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import BoxOpening, { type Phase } from '../components/BoxOpening'
-import { GameCard } from '../components/Games'
+import { GiftArt, GodBody } from '../components/Characters'
 import { BOX_PRICE, GRADE_COLOR, GRADE_LABEL, PITY, REWARD_BY_ID, gradeOdds, percent, type Grade, type Reward } from '../data/rewards'
 import { useStore } from '../lib/store'
 
@@ -76,80 +76,50 @@ export default function Shop({ onGoCoupons, freeTick = 0 }: { onGoCoupons?: () =
   }, [freeTick])
 
   return (
-    <main className="screen">
-      <div className="between">
-        <h1 className="title">포인트 상점</h1>
-        <span className="chip solid" style={{ background: 'var(--butter)', fontSize: 14 }}>{balance}P</span>
-      </div>
-
-      <GameCard />
-
-      <div className="card" style={{ background: '#e9d6b4', boxShadow: 'inset 0 0 0 2px #d8c09a', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, paddingTop: 24 }}>
-        <span className="tape" style={{ top: -11, left: 18, transform: 'rotate(-8deg)' }} />
-        <span className="tape" style={{ top: -11, right: 18, transform: 'rotate(7deg)', background: 'rgba(239,177,181,.8)' }} />
-        <GiftBox />
-        <div className="hand" style={{ fontSize: 30 }}>두근두근 랜덤박스</div>
-        {/* 가격 한 줄, 안내 한 줄 (문장이 중간에서 꺾이지 않게) */}
-        <div style={{ textAlign: 'center', color: 'var(--brown)', lineHeight: 1.5 }}>
-          <div style={{ fontSize: 15 }}>
-            한 번 {discounts > 0 ? <><s className="muted">{BOX_PRICE}P</s> <b>{price}P</b> <span className="chip solid" style={{ background: '#c9c9e8', fontSize: 11, padding: '1px 7px' }}>할인권 {discounts}장</span></> : <b>{BOX_PRICE}P</b>}
-          </div>
-          <div className="muted" style={{ fontSize: 12 }}>꽝이어도 10P는 돌려받아요</div>
+    <main style={{ paddingBottom: 'calc(84px + var(--safe-b))' }}>
+      <div className="scene">
+        <ShopScene />
+        <div className="scene-bar" style={{ right: 20 }}>
+          <h1 className="title" style={{ fontSize: 22 }}>상점</h1>
+          <span>{balance}P</span>
         </div>
+      </div>
+      <div className="screen under" style={{ paddingBottom: 20, gap: 14 }}>
         {freeBoxes > 0 && (
-          <button className="btn" style={{ width: '100%', marginTop: 6, background: 'var(--stamp)' }} disabled={!!phase} onClick={() => open(true)}>
-            🎁 무료 박스 열기 ({freeBoxes}개)
-          </button>
+          <button className="btn" style={{ minHeight: 60 }} disabled={!!phase} onClick={() => open(true)}>무료 상자 열기 ({freeBoxes}개)</button>
         )}
-        <button className={freeBoxes > 0 ? 'btn ghost' : 'btn'} style={{ width: '100%', marginTop: 6 }} disabled={balance < price || !!phase} onClick={() => open()}>
-          {balance < price ? `${price - balance}P 더 모으면 열 수 있어요` : `${price}P로 열어보기`}
+        <button className={freeBoxes > 0 ? 'btn ghost' : 'btn'} style={{ minHeight: 60 }} disabled={balance < price || !!phase} onClick={() => open()}>
+          {balance < price ? `${price - balance}P 더 모으면 열 수 있어요` : `상자 열기 ${price}P`}
         </button>
-      </div>
+        {discounts > 0 && <div className="note">할인권 {discounts}장이 있어서 {BOX_PRICE}P 대신 {price}P예요.</div>}
 
-      <div>
-        <div className="between small" style={{ marginBottom: 8 }}>
-          <span>레어 이상 확정까지</span>
-          <span style={{ fontWeight: 700 }}>{pity} / {PITY}</span>
+        <div className="between" style={{ fontSize: 15, padding: '6px 0 14px', borderBottom: '1px solid var(--line)' }}>
+          <b style={{ fontWeight: 700 }}>{PITY - pity <= 1 ? '이번엔 레어 이상이 꼭 나와요' : `${PITY - pity}번 안에 레어 이상이 꼭 나와요`}</b>
+          <span className="muted" style={{ whiteSpace: 'nowrap' }}>{pity} / {PITY}</span>
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: `repeat(${PITY}, minmax(0, 1fr))`, gap: 4 }}>
-          {Array.from({ length: PITY }, (_, i) => (
-            <span key={i} style={{ height: 12, borderRadius: 3, background: i < pity ? 'var(--brown)' : 'transparent', boxShadow: i < pity ? 'none' : 'inset 0 0 0 1.5px #c9b89e' }} />
-          ))}
-        </div>
-      </div>
 
-      {/* 확률표는 접어 두고 등급별 합계만 (펼치면 상품별 확률) */}
-      <div className="card" style={{ padding: '6px 16px' }}>
-        <button
-          className="between"
-          onClick={() => setShowOdds((v) => !v)}
-          aria-expanded={showOdds}
-          style={{ width: '100%', background: 'none', border: 0, padding: '10px 0', gap: 8, borderBottom: showOdds ? '1.5px dashed var(--line)' : 0 }}
-        >
-          <span className="row" style={{ gap: 5, minWidth: 0 }}>
-            {(['legend', 'rare', 'common'] as Grade[]).map((g) => (
-              <span key={g} className="chip solid" style={{ background: GRADE_COLOR[g], padding: '3px 8px' }}>
-                {GRADE_LABEL[g]} {gradeOdds(g, rewards)}%
-              </span>
-            ))}
-          </span>
-          <span className="muted" style={{ fontSize: 12, whiteSpace: 'nowrap' }}>{showOdds ? '접기 ▴' : '상품 ▾'}</span>
-        </button>
-        {showOdds && (['legend', 'rare', 'common'] as Grade[]).map((g) => (
-          <div key={g} style={{ padding: '10px 0', borderBottom: g !== 'common' ? '1.5px dashed var(--line)' : 0 }}>
-            <span className="chip solid" style={{ background: GRADE_COLOR[g] }}>
-              {GRADE_LABEL[g]} {gradeOdds(g, rewards)}%
-            </span>
-            {rewards
-              .filter((r) => r.grade === g)
-              .map((r) => (
-                <div key={r.id} className="between" style={{ fontSize: 14, padding: '6px 2px 0' }}>
-                  <span>{r.refund ? `꽝 (${r.refund}P 돌려받기)` : r.name}</span>
-                  <span style={{ fontWeight: 700 }}>{percent(r.weight, rewards)}%</span>
+        {/* 등급마다 한 줄. 누르면 상품별 확률 */}
+        <div className="list" style={{ borderTop: 0, marginTop: -14 }}>
+          {(['legend', 'rare', 'common'] as Grade[]).map((g) => {
+            const list = rewards.filter((x) => x.grade === g)
+            if (!list.length) return null
+            return (
+              <button key={g} onClick={() => setShowOdds(!showOdds)} aria-expanded={showOdds} style={{ alignItems: 'flex-start', gap: 14, padding: '14px 0' }}>
+                <div style={{ width: 62, flex: 'none' }}>
+                  <b style={{ color: GRADE_COLOR[g] }}>{GRADE_LABEL[g]}</b>
+                  <div className="muted small" style={{ marginTop: 3 }}>{gradeOdds(g, rewards)}%</div>
                 </div>
-              ))}
-          </div>
-        ))}
+                <div style={{ flex: 1, fontSize: 15, lineHeight: 1.6 }}>
+                  {showOdds
+                    ? list.map((x) => (
+                        <div key={x.id} className="between"><span style={{ color: 'var(--ink)', fontSize: 15 }}>{x.refund ? `꽝, ${x.refund}P 돌려줌` : x.name}</span><span>{percent(x.weight, rewards)}%</span></div>
+                      ))
+                    : list.map((x) => (x.refund ? `꽝은 ${x.refund}P 돌려줌` : x.name)).join(', ')}
+                </div>
+              </button>
+            )
+          })}
+        </div>
       </div>
 
       {phase && (
@@ -157,6 +127,7 @@ export default function Shop({ onGoCoupons, freeTick = 0 }: { onGoCoupons?: () =
           phase={phase}
           reward={result}
           canAgain={balance >= price}
+          againPrice={price}
           onClose={close}
           onAgain={() => {
             close()
@@ -172,18 +143,16 @@ export default function Shop({ onGoCoupons, freeTick = 0 }: { onGoCoupons?: () =
   )
 }
 
-function GiftBox() {
-  const s = (o: CSSProperties): CSSProperties => ({ position: 'absolute', ...o })
+function ShopScene() {
   return (
-    <div className="box" aria-hidden="true" style={{ position: 'relative', width: 170, height: 140, marginTop: 4, animation: 'thump 1.6s ease-in-out infinite' }}>
-      <span style={s({ left: 4, top: 46, width: 162, height: 94, background: '#b97b48', borderRadius: 4 })} />
-      <span style={s({ left: 74, top: 46, width: 22, height: 94, background: '#e0603a' })} />
-      <span style={s({ left: -6, top: 18, width: 182, height: 34, background: '#c98e5a', borderRadius: 6, transform: 'rotate(-6deg)' })} />
-      <span style={s({ left: 76, top: 16, width: 22, height: 36, background: '#e0603a', transform: 'rotate(-6deg)' })} />
-      <span style={s({ left: 54, top: -6, width: 30, height: 22, border: '5px solid #e0603a', borderRadius: '50%', transform: 'rotate(-24deg)' })} />
-      <span style={s({ left: 88, top: -10, width: 30, height: 22, border: '5px solid #e0603a', borderRadius: '50%', transform: 'rotate(14deg)' })} />
-      <span className="hand" style={s({ left: 24, top: 62, fontSize: 46, color: '#fbf6ec', lineHeight: 1 })}>?</span>
-      <span className="hand" style={s({ left: 118, top: 62, fontSize: 46, color: '#fbf6ec', lineHeight: 1 })}>!</span>
-    </div>
+    <svg viewBox="0 24 390 294" role="img" aria-label="신이 지키는 상점" style={{ display: 'block', width: '100%', height: 'auto' }}>
+      <rect width="390" height="318" fill="var(--green)" />
+      <rect y="86" width="390" height="34" fill="#fff" />
+      {Array.from({ length: 7 }, (_, i) => <rect key={i} x={i * 56} y="86" width="28" height="34" fill="#D8452E" />)}
+      {Array.from({ length: 14 }, (_, i) => <circle key={i} cx={14 + i * 28} cy="120" r="14" fill={i % 2 ? '#fff' : '#D8452E'} />)}
+      <GodBody x={36} y={146} />
+      <rect y="252" width="390" height="66" fill="#B9803A" /><rect y="246" width="390" height="12" fill="#D9A55B" />
+      <GiftArt x={216} y={150} s={1.12} />
+    </svg>
   )
 }

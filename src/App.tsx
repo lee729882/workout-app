@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { IconCalendar, IconGift, IconHome, IconList, IconLogout, IconSliders, IconTicket } from './components/Icons'
+import { IconCalendar, IconCoin, IconGift, IconHome, IconSliders, IconTicket } from './components/Icons'
 import { CheckInPopup, useAutoCheckIn } from './components/Attendance'
+import { PigArt } from './components/Characters'
 import { useStore } from './lib/store'
 import Login from './screens/Login'
 import Today from './screens/Today'
@@ -27,16 +28,29 @@ export default function App() {
   const adminCheckIn = store.role === 'admin' ? checkIn.result : null
   useEffect(() => {
     if (!adminCheckIn) return
-    setToast(adminCheckIn.both ? '💕 둘 다 출석! 운동러에게 보너스가 들어갔어요' : '출석 완료! 운동러도 들어오면 💕 보너스')
+    setToast(adminCheckIn.both ? '둘 다 출석! 운동러한테 보너스가 들어갔어요' : '출석했어요. 운동러도 들어오면 보너스!')
     checkIn.clear()
     const t = window.setTimeout(() => setToast(null), 3000)
     return () => window.clearTimeout(t)
   }, [adminCheckIn, checkIn])
 
+  // 휴대폰 맨 위 상태줄 색을 지금 화면 머리 색에 맞춰요
+  const top = !store.role ? '#6B9DF2' : tab === 'cal' ? '#FBF6EC' : store.role === 'user' ? '#2E5A52' : tab === 'shop' ? '#FFFFFF' : '#BBD6E6'
+  useEffect(() => {
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', top)
+  }, [top])
+  // 나가면 다음에 홈부터
+  useEffect(() => {
+    if (!store.role) setTab('home')
+  }, [store.role])
+  useEffect(() => {
+    window.scrollTo(0, 0)
+  }, [tab])
+
   if (!store.ready) {
     return (
       <div className="app" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        <span className="hand" style={{ fontSize: 28 }}>불러오는 중…</span>
+        <PigArt size={120} />
       </div>
     )
   }
@@ -48,7 +62,7 @@ export default function App() {
   const tabs: Tab[] =
     store.role === 'user'
       ? [
-          { id: 'home', label: '오늘', icon: <IconHome />, screen: <Today onOpenFree={openFree} /> },
+          { id: 'home', label: '우리 방', icon: <IconHome />, screen: <Today onOpenFree={openFree} /> },
           { id: 'cal', label: '캘린더', icon: <IconCalendar />, screen: <Calendar /> },
           { id: 'shop', label: '상점', icon: <IconGift />, screen: <Shop onGoCoupons={() => setTab('coupon')} freeTick={freeTick} /> },
           { id: 'coupon', label: '쿠폰함', icon: <IconTicket />, screen: <Coupons /> },
@@ -57,7 +71,7 @@ export default function App() {
           { id: 'home', label: '홈', icon: <IconHome />, screen: <AdminApprove onGo={setTab} />, badge: pendingReq + pendingCoupon },
           { id: 'cal', label: '캘린더', icon: <IconCalendar />, screen: <Calendar /> },
           { id: 'shop', label: '상점 설정', icon: <IconSliders />, screen: <AdminShop /> },
-          { id: 'points', label: '포인트', icon: <IconList />, screen: <AdminPoints /> },
+          { id: 'points', label: '포인트', icon: <IconCoin />, screen: <AdminPoints /> },
         ]
 
   const current = tabs.find((t) => t.id === tab) ?? tabs[0]
@@ -73,16 +87,6 @@ export default function App() {
             {!!t.badge && <span className="badge">{t.badge}</span>}
           </button>
         ))}
-        <button
-          className="tab"
-          onClick={() => {
-            store.signOut()
-            setTab('home')
-          }}
-        >
-          <IconLogout />
-          나가기
-        </button>
       </nav>
       {store.role === 'user' && checkIn.result && (
         <CheckInPopup

@@ -1,11 +1,11 @@
 // 오늘의 게임: 스크래치 · 돌림판 · 카드 뽑기 · 자세 OX 중 하루 1번
 // 결과는 서버(play_game)에서 뽑아요. 화면은 그 결과를 보여주는 연출이에요.
-import { useEffect, useRef, useState, type PointerEvent } from 'react'
+import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import { GAME_META, GAME_ORDER, type GameId, type Prize } from '../data/daily'
 import { BOX_PRICE } from '../data/rewards'
 import { shortLabel, todayKey } from '../lib/date'
 import { gameStatus, useStore, type GameResult } from '../lib/store'
-import { IconClose } from './Icons'
+import Page from './Page'
 
 const buzz = (p: number[]) => {
   try {
@@ -15,49 +15,27 @@ const buzz = (p: number[]) => {
   }
 }
 
-/** 오늘 화면·상점에 붙는 카드 */
-export function GameCard({ compact = false }: { compact?: boolean }) {
+const ICONS: Record<GameId, ReactNode> = {
+  scratch: <><rect x="4" y="12" width="48" height="32" fill="#D8452E" /><rect x="11" y="20" width="34" height="16" fill="#C9D0CE" /><path d="M15 32 L24 23 L28 31 L38 22" stroke="#fff" strokeWidth="5" fill="none" /></>,
+  wheel: <><circle cx="28" cy="30" r="22" fill="#FFD24A" /><path d="M28 30 V8 A22 22 0 0 1 50 30 Z" fill="#D8452E" /><path d="M28 30 V52 A22 22 0 0 1 6 30 Z" fill="#3F63B8" /><circle cx="28" cy="30" r="5" fill="#fff" /><path d="M22 2 H34 L28 13 Z" fill="#1D2B28" /></>,
+  card: <><rect x="6" y="12" width="26" height="36" rx="3" fill="#3F63B8" transform="rotate(-10 19 30)" /><rect x="24" y="10" width="26" height="36" rx="3" fill="#fff" stroke="#1D2B28" strokeWidth="2.5" transform="rotate(8 37 28)" /><path d="M37 22 l5 6 l-5 6 l-5 -6 Z" fill="#D8452E" /></>,
+  ox: <><circle cx="17" cy="28" r="11" fill="none" stroke="#2E5A52" strokeWidth="6" /><path d="M34 18 L53 38 M53 18 L34 38" stroke="#D8452E" strokeWidth="6" /></>,
+}
+const GameIcon = ({ id, size = 48 }: { id: GameId; size?: number }) => (
+  <svg viewBox="0 0 56 56" width={size} height={size} aria-hidden="true" style={{ flex: 'none', display: 'block' }}>{ICONS[id]}</svg>
+)
+
+/** 홈에 붙는 반 칸 */
+export function GameTile() {
   const store = useStore()
   const [open, setOpen] = useState(false)
   const { plays, canPlay, extra } = gameStatus(store, todayKey())
   const played = canPlay ? undefined : plays[0]
-  if (compact) {
-    // 반 칸짜리: 제목·상태 / 한 줄 안내
-    return (
-      <>
-        <button className="card" onClick={() => setOpen(true)} style={{ border: 0, textAlign: 'left', padding: '12px', display: 'flex', flexDirection: 'column', gap: 7 }}>
-          <span className="between" style={{ gap: 6 }}>
-            <span style={{ fontWeight: 700, fontSize: 14, whiteSpace: 'nowrap' }}>🎮 게임</span>
-            <span className="chip solid" style={{ background: played ? '#e6f0d3' : 'var(--butter)', fontSize: 12, padding: '1px 7px' }}>{played ? '완료' : '하러 가기'}</span>
-          </span>
-          <span style={{ fontSize: 13, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-            {played ? (played.points ? `+${played.points}P 받았어요` : played.label) : extra ? '🎁 한 판 더!' : '오늘 아직 안 했어요'}
-          </span>
-          <span className="muted" style={{ fontSize: 12, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-            {played ? GAME_META[played.game].title : '하루 1번'}
-          </span>
-        </button>
-        {open && <GamesSheet onClose={() => setOpen(false)} />}
-      </>
-    )
-  }
   return (
     <>
-      <button className="card row" onClick={() => setOpen(true)} style={{ border: 0, gap: 12, textAlign: 'left', padding: '12px 14px' }}>
-        <span style={{ fontSize: 26 }} aria-hidden="true">🎮</span>
-        <span style={{ flex: 1 }}>
-          <span style={{ display: 'block', fontWeight: 700, fontSize: 14 }}>오늘의 게임</span>
-          <span className="muted" style={{ fontSize: 12 }}>
-            {played
-              ? `오늘은 ${GAME_META[played.game].title} · ${played.points ? `+${played.points}P` : played.label}`
-              : extra
-                ? '🎁 관리자가 한 판 더 줬어요!'
-                : '아직 안 했어요 · 하루 1번'}
-          </span>
-        </span>
-        <span className="btn sm" style={played ? { background: '#fff', color: 'var(--brown)', boxShadow: 'inset 0 0 0 2px var(--brown)' } : undefined}>
-          {played ? '기록 보기' : '하러 가기'}
-        </span>
+      <button onClick={() => setOpen(true)}>
+        <b>오늘의 게임</b>
+        <span>{played ? (played.points ? `${played.points}P 받았어요` : played.label) : extra ? '한 판 더 생겼어요!' : '아직 안 했어요'}</span>
       </button>
       {open && <GamesSheet onClose={() => setOpen(false)} />}
     </>
@@ -66,79 +44,65 @@ export function GameCard({ compact = false }: { compact?: boolean }) {
 
 export function GamesSheet({ onClose }: { onClose: () => void }) {
   const store = useStore()
-  const { gamePlays, balance, role } = store
+  const { gamePlays, role } = store
   const { plays, canPlay, extra } = gameStatus(store, todayKey())
   const played = canPlay ? undefined : plays[0]
   const [game, setGame] = useState<GameId | null>(null)
 
   return (
-    <div className="open-stage" style={{ background: 'var(--paper)' }} role="dialog" aria-modal="true" aria-label="오늘의 게임">
-      <div className="open-inner" style={{ overflowY: 'auto' }}>
-        <div className="screen" style={{ paddingBottom: 'calc(30px + var(--safe-b))' }}>
-          <div className="between">
-            <h1 className="title" style={{ fontSize: 34 }}>{game ? GAME_META[game].title : '오늘의 게임'}</h1>
-            <span className="row" style={{ gap: 6 }}>
-              <span className="chip solid" style={{ background: 'var(--butter)' }}>{balance}P</span>
-              <button aria-label="닫기" onClick={onClose} style={{ background: 'none', border: 0, padding: 6 }}><IconClose /></button>
-            </span>
-          </div>
+    <Page label="오늘의 게임" onClose={() => (game ? setGame(null) : onClose())}>
+      <div style={{ padding: 'calc(62px + var(--safe-t)) 20px 0', display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <h1 className="title" style={{ fontSize: 30 }}>{game ? GAME_META[game].title : '오늘의 게임'}</h1>
 
-          {game === 'scratch' && <Scratch onBack={() => setGame(null)} />}
-          {game === 'wheel' && <Wheel onBack={() => setGame(null)} />}
-          {game === 'card' && <Cards onBack={() => setGame(null)} />}
-          {game === 'ox' && <OX onBack={() => setGame(null)} />}
+        {game === 'scratch' && <Scratch onBack={() => setGame(null)} />}
+        {game === 'wheel' && <Wheel onBack={() => setGame(null)} />}
+        {game === 'card' && <Cards onBack={() => setGame(null)} />}
+        {game === 'ox' && <OX onBack={() => setGame(null)} />}
 
-          {!game && (
-            <>
-              {role !== 'user' ? (
-                <div className="card empty">게임은 운동러만 할 수 있어요. 기록은 아래에서 볼 수 있어요.</div>
-              ) : played ? (
-                <div className="card" style={{ textAlign: 'center', padding: '22px 16px' }}>
-                  <span className="tape" style={{ top: -11, left: '50%', marginLeft: -42, transform: 'rotate(-3deg)' }} />
-                  <div style={{ fontSize: 40 }}>{GAME_META[played.game].emoji}</div>
-                  <div className="hand" style={{ fontSize: 26 }}>오늘은 {GAME_META[played.game].title}!</div>
-                  <div style={{ fontSize: 20, fontWeight: 700, color: played.points ? '#4f6a22' : 'var(--muted)' }}>
-                    {played.points ? `+${played.points}P` : played.label}
-                  </div>
+        {!game && (
+          <>
+            {role !== 'user' ? (
+              <div className="empty">게임은 운동러만 할 수 있어요.</div>
+            ) : played ? (
+              <div style={{ background: 'var(--mint)', borderRadius: 16, padding: '26px 18px', display: 'flex', alignItems: 'center', gap: 18 }}>
+                <GameIcon id={played.game} size={72} />
+                <div>
+                  <div className="hand" style={{ fontSize: 34, lineHeight: 1.1 }}>{played.points ? `${played.points}P` : played.label}</div>
                   <div className="muted small" style={{ marginTop: 6 }}>내일 0시에 다시 열려요</div>
                 </div>
-              ) : (
-                <>
-                  {extra ? (
-                    <div className="card" style={{ padding: '10px 14px', background: 'var(--note)', boxShadow: 'none', fontSize: 14, fontWeight: 700 }}>
-                      🎁 관리자가 한 번 더 할 수 있게 해줬어요!
-                    </div>
-                  ) : (
-                    <p className="muted small" style={{ margin: '-6px 0 0' }}>오늘은 하나만 할 수 있어요. 뭘 해볼까요?</p>
-                  )}
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 10 }}>
-                    {GAME_ORDER.map((g) => (
-                      <button key={g} className="card" onClick={() => setGame(g)} style={{ border: 0, textAlign: 'center', padding: '18px 10px' }}>
-                        <div style={{ fontSize: 40 }}>{GAME_META[g].emoji}</div>
-                        <div className="hand" style={{ fontSize: 22 }}>{GAME_META[g].title}</div>
-                        <div className="muted" style={{ fontSize: 12 }}>{GAME_META[g].desc}</div>
-                      </button>
-                    ))}
-                  </div>
-                </>
-              )}
+              </div>
+            ) : (
+              <>
+                {extra ? <div className="note"><b>신님이 한 판 더 하게 해줬어요!</b></div> : <p className="muted" style={{ margin: 0, fontSize: 15 }}>하루에 하나만 할 수 있어요.</p>}
+                <div className="list">
+                  {GAME_ORDER.map((g) => (
+                    <button key={g} onClick={() => setGame(g)} style={{ minHeight: 82, gap: 18 }}>
+                      <GameIcon id={g} size={52} />
+                      <b style={{ flex: 1, fontSize: 18 }}>{GAME_META[g].title}</b>
+                      <span>{GAME_META[g].desc}</span>
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
 
-              {gamePlays.length > 0 && (
-                <div className="card" style={{ padding: '10px 14px' }}>
-                  <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 4 }}>지난 기록</div>
+            {gamePlays.length > 0 && (
+              <div style={{ marginTop: 8 }}>
+                <h2 className="h2" style={{ marginBottom: 8 }}>지난 기록</h2>
+                <div className="list">
                   {gamePlays.slice(0, 7).map((g, i) => (
-                    <div key={`${g.date}-${i}`} className="between" style={{ fontSize: 13, padding: '6px 0', borderBottom: '1.5px dashed var(--line)' }}>
-                      <span>{shortLabel(g.date)} · {GAME_META[g.game].emoji} {GAME_META[g.game].title}</span>
-                      <b style={{ color: g.points >= 10 ? 'var(--stamp)' : undefined }}>{g.points ? `+${g.points}P${g.points >= 10 ? ' 대박!' : ''}` : g.label}</b>
+                    <div key={`${g.date}-${i}`} style={{ minHeight: 48 }}>
+                      <span style={{ color: 'var(--ink)', fontSize: 15 }}>{shortLabel(g.date)} {GAME_META[g.game].title}</span>
+                      <b style={{ color: g.points >= 10 ? 'var(--stamp)' : undefined }}>{g.points ? `${g.points}P` : g.label}</b>
                     </div>
                   ))}
                 </div>
-              )}
-            </>
-          )}
-        </div>
+              </div>
+            )}
+          </>
+        )}
       </div>
-    </div>
+    </Page>
   )
 }
 
@@ -146,7 +110,7 @@ export function GamesSheet({ onClose }: { onClose: () => void }) {
 function ResultBar({ r, onBack }: { r: GameResult | null; onBack: () => void }) {
   const { nums } = useStore()
   if (!r) return null
-  const text = r.kind === 'discount' ? `박스 할인권! 다음 박스는 ${Math.max(BOX_PRICE - (nums.box_discount || 0), 0)}P` : r.points ? `+${r.points}P 받았어요!` : `${r.label}! 내일 또 해요`
+  const text = r.kind === 'discount' ? `상자 할인권! 다음 상자는 ${Math.max(BOX_PRICE - (nums.box_discount || 0), 0)}P` : r.points ? `${r.points}P 받았어요!` : `${r.label}! 내일 또 해요`
   return (
     <div className="reveal" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
       <div className="hand" style={{ textAlign: 'center', fontSize: 32, color: r.points >= 10 || r.kind ? 'var(--stamp)' : 'var(--ink)' }}>{text}</div>
@@ -211,7 +175,7 @@ function Scratch({ onBack }: { onBack: () => void }) {
     // 화면 전체가 확대돼 있을 때(데스크톱 사이트 모드)도 글자·붓 크기가 같아 보이게
     const k = c.offsetWidth ? rect.width / c.offsetWidth : 1
     g.fillStyle = '#6f6f6f'
-    g.font = `700 ${20 * k}px Gaegu, cursive`
+    g.font = `700 ${20 * k}px Ours, sans-serif`
     g.textAlign = 'center'
     g.fillText('여기를 손가락으로 긁어요', rect.width / 2, rect.height / 2 + 7 * k)
   }, [])
@@ -254,13 +218,13 @@ function Scratch({ onBack }: { onBack: () => void }) {
 
   return (
     <>
-      <p className="muted small" style={{ margin: '-6px 0 0' }}>손가락으로 문질러 은박을 벗겨요. 반쯤 긁으면 결과가 나와요.</p>
-      <div className="card" style={{ padding: 18, background: '#fff8ec', boxShadow: 'inset 0 0 0 3px var(--stamp), 0 14px 26px -14px rgba(59,47,37,.55)', transform: 'rotate(-1.5deg)' }}>
+      <p className="muted small" style={{ margin: 0 }}>손가락으로 문질러 은박을 벗겨요. 반쯤 긁으면 결과가 나와요.</p>
+      <div className="card" style={{ padding: 18, background: 'var(--main)', color: '#fff', boxShadow: 'none' }}>
         <div className="between">
-          <span className="hand" style={{ fontSize: 20, color: 'var(--stamp)' }}>오운완 복권</span>
-          <span className="muted" style={{ fontSize: 11 }}>No. {todayKey().slice(5).replace('-', '')}</span>
+          <span className="hand" style={{ fontSize: 20 }}>오운완 복권</span>
+          <span style={{ fontSize: 14 }}>No. {todayKey().slice(5).replace('-', '')}</span>
         </div>
-        <div style={{ position: 'relative', height: 180, marginTop: 12, userSelect: 'none', WebkitUserSelect: 'none', borderRadius: 12, background: '#fff', boxShadow: 'inset 0 0 0 2px var(--paper-2)', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+        <div style={{ position: 'relative', height: 180, marginTop: 12, userSelect: 'none', WebkitUserSelect: 'none', borderRadius: 14, background: '#fff', color: 'var(--ink)', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
           <div style={{ textAlign: 'center' }}>
             <div className="hand" style={{ fontSize: 72, color: 'var(--stamp)', lineHeight: 1 }}>{result ? result.label : '…'}</div>
             <div style={{ fontSize: 13 }}>{result && result.points >= 10 ? '대박!' : '당첨!'}</div>
@@ -291,7 +255,7 @@ function Scratch({ onBack }: { onBack: () => void }) {
 }
 
 /* ───────── 돌림판 ───────── */
-const WHEEL_COLORS = ['#f6d77b', '#ffffff', '#c9d9a6', '#ffffff', '#efb1b5', '#ffffff', '#c9c9e8', '#ffffff']
+const WHEEL_COLORS = ['#ffd24a', '#ffffff', '#b9cfc8', '#ffffff', '#f7afbf', '#ffffff', '#a9c4ea', '#ffffff']
 
 function Wheel({ onBack }: { onBack: () => void }) {
   const { games } = useStore()
@@ -314,7 +278,7 @@ function Wheel({ onBack }: { onBack: () => void }) {
 
   return (
     <>
-      <p className="muted small" style={{ margin: '-6px 0 0' }}>한 번 돌려요. 할인권이 나오면 다음 박스가 싸져요.</p>
+      <p className="muted small" style={{ margin: 0 }}>한 번 돌려요. 할인권이 나오면 다음 상자가 싸져요.</p>
       <div style={{ position: 'relative', width: 300, height: 300, margin: '16px auto 0' }}>
         <span aria-hidden="true" style={{ position: 'absolute', left: '50%', top: -14, marginLeft: -16, borderLeft: '16px solid transparent', borderRight: '16px solid transparent', borderTop: '30px solid var(--stamp)', zIndex: 2 }} />
         <div
@@ -322,7 +286,7 @@ function Wheel({ onBack }: { onBack: () => void }) {
             setDone(true)
             buzz([80, 40, 80])
           }}
-          style={{ position: 'absolute', inset: 0, borderRadius: '50%', boxShadow: '0 0 0 8px var(--brown), 0 18px 30px -10px rgba(59,47,37,.6)', background: bg, transform: `rotate(${angle}deg)`, transition: angle ? 'transform 4s cubic-bezier(.12,.7,.15,1)' : 'none' }}
+          style={{ position: 'absolute', inset: 0, borderRadius: '50%', boxShadow: '0 0 0 8px var(--ink)', background: bg, transform: `rotate(${angle}deg)`, transition: angle ? 'transform 4s cubic-bezier(.12,.7,.15,1)' : 'none' }}
         >
           {prizes.map((p, i) => (
             <span key={i} className="hand" style={{ position: 'absolute', left: '50%', top: '50%', width: 80, marginLeft: -40, marginTop: -14, textAlign: 'center', fontSize: p.label.length > 3 ? 17 : 24, transform: `rotate(${i * seg + seg / 2}deg) translateY(-104px)` }}>
@@ -330,7 +294,7 @@ function Wheel({ onBack }: { onBack: () => void }) {
             </span>
           ))}
         </div>
-        <span style={{ position: 'absolute', left: '50%', top: '50%', width: 60, height: 60, margin: '-30px 0 0 -30px', borderRadius: '50%', background: 'var(--brown)', color: '#fff8ec', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, boxShadow: '0 0 0 5px #fff8ec' }}>GO</span>
+        <span style={{ position: 'absolute', left: '50%', top: '50%', width: 60, height: 60, margin: '-30px 0 0 -30px', borderRadius: '50%', background: 'var(--brown)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 900, boxShadow: '0 0 0 5px #fff' }}>GO</span>
       </div>
       {!result && (
         <button className="btn" style={{ marginTop: 24 }} disabled={busy} onClick={spin}>{busy ? '…' : '돌리기'}</button>
@@ -367,7 +331,7 @@ function Cards({ onBack }: { onBack: () => void }) {
 
   return (
     <>
-      <p className="muted small" style={{ margin: '-6px 0 0' }}>셋 중 하나를 골라요.</p>
+      <p className="muted small" style={{ margin: 0 }}>셋 중 하나를 골라요.</p>
       <div className="row" style={{ justifyContent: 'center', gap: 10, marginTop: 30 }}>
         {[0, 1, 2].map((i) => {
           const open = faces.length > 0
@@ -381,12 +345,12 @@ function Cards({ onBack }: { onBack: () => void }) {
               style={{
                 width: 100,
                 height: 146,
-                borderRadius: 12,
+                borderRadius: 16,
                 border: 0,
                 padding: 0,
                 cursor: picked === null ? 'pointer' : 'default',
-                background: open ? (mine ? 'var(--note)' : '#fff') : 'repeating-linear-gradient(45deg, #5c4a3b 0 6px, #6e5a49 6px 12px)',
-                boxShadow: open ? (mine ? 'inset 0 0 0 3px var(--stamp), 0 16px 26px -12px rgba(200,69,43,.6)' : 'inset 0 0 0 2px var(--line-2)') : '0 10px 18px -10px rgba(59,47,37,.6)',
+                background: open ? (mine ? 'var(--note)' : '#fff') : 'var(--green)',
+                boxShadow: open ? (mine ? 'inset 0 0 0 3px var(--stamp), 0 14px 20px -14px rgba(20,35,31,.6)' : 'inset 0 0 0 2px var(--line-2)') : 'none',
                 opacity: open && !mine ? 0.6 : 1,
                 transform: open && mine ? 'translateY(-14px) rotate(-2deg)' : 'none',
                 transition: 'all .35s',
@@ -394,11 +358,11 @@ function Cards({ onBack }: { onBack: () => void }) {
                 flexDirection: 'column',
                 alignItems: 'center',
                 justifyContent: 'center',
-                color: open ? 'var(--ink)' : 'var(--butter)',
+                color: open ? 'var(--ink)' : '#fff',
               }}
             >
               <span className="hand" style={{ fontSize: open ? (mine ? 42 : 30) : 40, color: open && mine ? 'var(--stamp)' : undefined }}>{open ? faces[i] : '?'}</span>
-              {open && mine && <span style={{ fontSize: 11, fontWeight: 700 }}>내가 고른 카드</span>}
+              {open && mine && <span style={{ fontSize: 14, fontWeight: 700 }}>내가 고른 카드</span>}
             </button>
           )
         })}
@@ -433,10 +397,10 @@ function OX({ onBack }: { onBack: () => void }) {
     const right = result?.answer === c
     return {
       height: 130,
-      borderRadius: 18,
+      borderRadius: 16,
       border: 0,
-      background: result ? (right ? '#e6f0d3' : mine ? '#fde2dc' : '#fff') : mine ? 'var(--note)' : '#fff',
-      boxShadow: result && right ? 'inset 0 0 0 3px #6e8a3a' : mine ? 'inset 0 0 0 3px var(--brown)' : 'inset 0 0 0 2px var(--line-2)',
+      background: result ? (right ? 'var(--mint)' : mine ? '#fbdcd6' : '#fff') : mine ? 'var(--note)' : '#fff',
+      boxShadow: result && right ? 'inset 0 0 0 3px var(--green)' : mine ? 'inset 0 0 0 3px var(--brown)' : 'inset 0 0 0 2px var(--line-2)',
       opacity: result && !right && !mine ? 0.55 : 1,
       display: 'flex',
       flexDirection: 'column' as const,
@@ -448,22 +412,21 @@ function OX({ onBack }: { onBack: () => void }) {
   return (
     <>
       <div className="card" style={{ padding: '22px 18px', textAlign: 'center' }}>
-        <span className="tape" style={{ top: -11, left: '50%', marginLeft: -42, transform: 'rotate(-3deg)' }} />
-        <div className="muted" style={{ fontSize: 12 }}>{q?.topic ?? '오늘의 문제'}</div>
+        <div className="muted" style={{ fontSize: 14 }}>{q?.topic.replace(/^[^\p{L}]+/u, '') ?? '오늘의 문제'}</div>
         <div className="hand" style={{ fontSize: 26, lineHeight: 1.35, marginTop: 6 }}>{q?.question ?? '불러오는 중…'}</div>
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 10 }}>
         {(['O', 'X'] as const).map((c) => (
           <button key={c} style={box(c)} disabled={!q || !!choice} onClick={() => answer(c)} aria-label={c === 'O' ? '맞다' : '틀리다'}>
-            <span className="hand" style={{ fontSize: 72, lineHeight: 1, color: c === 'O' ? '#6e8a3a' : 'var(--stamp)' }}>{c}</span>
-            {choice === c && <span style={{ fontSize: 12, fontWeight: 700 }}>내 선택</span>}
+            <span className="hand" style={{ fontSize: 72, lineHeight: 1, color: c === 'O' ? 'var(--green)' : 'var(--stamp)' }}>{c}</span>
+            {choice === c && <span style={{ fontSize: 14, fontWeight: 700 }}>내 선택</span>}
           </button>
         ))}
       </div>
       {result && (
-        <div className="card reveal" style={{ background: result.correct ? '#e6f0d3' : '#fde2dc', boxShadow: 'none' }}>
+        <div className="card reveal" style={{ background: result.correct ? 'var(--mint)' : '#fbdcd6', boxShadow: 'none' }}>
           <div className="between">
-            <span className="hand" style={{ fontSize: 26, color: result.correct ? '#4f6a22' : 'var(--stamp)' }}>{result.correct ? '정답!' : `아쉬워요, 정답은 ${result.answer}`}</span>
+            <span className="hand" style={{ fontSize: 26, color: result.correct ? 'var(--green)' : 'var(--stamp)' }}>{result.correct ? '정답!' : `아쉬워요, 정답은 ${result.answer}`}</span>
             <b>+{result.points}P</b>
           </div>
           <div style={{ fontSize: 13, lineHeight: 1.55, marginTop: 4 }}>{result.explain}</div>

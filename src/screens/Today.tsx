@@ -1,17 +1,22 @@
 import { useState } from 'react'
 import { KIND_LABEL, KIND_SHORT, PLAN_BY_DATE, isWorkout, type DayPlan } from '../data/plan'
-import { EXTRA_POINTS, WEEKLY_GOAL } from '../data/rewards'
-import { isHard, repsOf, tipFor } from '../data/routines'
+import { WEEKLY_GOAL } from '../data/rewards'
+import { roomProgress } from '../data/room'
 import { dow, fromKey, longLabel, shortLabel, todayKey, weekStart } from '../lib/date'
-import RecapCard from '../components/Recap'
-import { AttendanceCard } from '../components/Attendance'
-import { GameCard } from '../components/Games'
 import { weekDays } from '../lib/schedule'
-import { eul } from '../lib/text'
-import { useStore } from '../lib/store'
-import { DayCard, DayHeaderChips, RequestBar } from '../components/DayDetail'
+import { useStore, type WorkoutRequest } from '../lib/store'
+import { eul, eulga } from '../lib/text'
+import { workoutMeta, workoutTitle } from '../lib/title'
+import RecapCard from '../components/Recap'
+import { AttendanceTile } from '../components/Attendance'
+import { Face } from '../components/Characters'
+import { RequestBar, WorkoutPage } from '../components/DayDetail'
+import { GameTile } from '../components/Games'
+import { IconMenu, IconNext } from '../components/Icons'
 import InstallBanner from '../components/InstallBanner'
 import PushCard from '../components/PushCard'
+import { RoomPage, RoomScene } from '../components/Room'
+import SettingsSheet from '../components/Settings'
 
 export default function Today({ onOpenFree }: { onOpenFree?: () => void }) {
   const { balance, requests, planOn, nextWorkout, whyNot, requestFor, hasWorkout } = useStore()
@@ -20,6 +25,7 @@ export default function Today({ onOpenFree }: { onOpenFree?: () => void }) {
   const next = nextWorkout(today)
   const todayHasWorkout = !!plan && isWorkout(plan.kind)
   const recapMonth = recapMonthFor(today)
+  const [page, setPage] = useState<'list' | 'room' | 'menu' | null>(null)
 
   const wk = weekStart(today)
   const doneThisWeek = new Set(requests.filter((r) => r.status === 'approved' && weekStart(r.date) === wk && hasWorkout(r.date)).map((r) => r.date)).size
@@ -34,13 +40,13 @@ export default function Today({ onOpenFree }: { onOpenFree?: () => void }) {
   const missed = todayHasWorkout ? undefined : week.filter((d) => d < today).map(free).find(Boolean)
   const ahead = todayHasWorkout || missed ? undefined : week.filter((d) => d > today).map(free).find(Boolean)
 
-  const headline = !plan
+  const todayReq = requestFor(today)
+  const approved = requests.filter((r) => r.status === 'approved').length
+  const room = roomProgress(approved)
+  const title = !plan
     ? '오늘은 계획이 없어요'
     : isWorkout(plan.kind)
-      ? // 긴 이름(런닝머신, 상체+걷기)은 '데이'를 빼서 한 줄에 들어가게
-        KIND_LABEL[plan.kind].length <= 3
-        ? `오늘은 ${KIND_LABEL[plan.kind]} 데이!`
-        : `오늘은 ${KIND_LABEL[plan.kind]}!`
+      ? workoutTitle(plan)
       : plan.movedTo
         ? '오늘 운동은 옮겼어요'
         : plan.kind === 'recovery'
@@ -48,107 +54,96 @@ export default function Today({ onOpenFree }: { onOpenFree?: () => void }) {
           : '오늘은 쉬는 날'
 
   return (
-    <main className="screen">
-      <InstallBanner />
-      <PushCard who="user" />
-      {/* 날짜·포인트 한 줄, 제목은 화면 너비를 다 써서 한 줄로 */}
-      <div>
-        <div className="between">
-          <span className="muted small">{longLabel(today)}</span>
-          <span className="chip solid" style={{ background: 'var(--butter)', fontSize: 14 }}>{balance}P</span>
+    <main style={{ paddingBottom: 'calc(84px + var(--safe-b))' }}>
+      <div className="scene">
+        <button onClick={() => setPage('room')} aria-label="우리 방 보기" style={{ display: 'block', width: '100%', padding: 0, border: 0, background: 'none' }}>
+          <RoomScene approved={approved} pose={todayHasWorkout && todayReq?.status !== 'approved' ? 'cheer' : 'stand'} />
+        </button>
+        <div className="scene-bar">
+          <span>{longLabel(today)}</span>
+          <span>{balance}P</span>
+          <button className="icon-btn" aria-label="메뉴" onClick={() => setPage('menu')}><IconMenu /></button>
         </div>
-        <h1 className="title" style={{ fontSize: 34, marginTop: 2 }}>{headline}</h1>
+        <div className="bubble"><span>{bubbleFor(plan, todayReq?.status === 'approved', requests, today)}</span></div>
       </div>
 
-      <WeekStrip today={today} doneThisWeek={doneThisWeek} />
-      {recapMonth && <RecapCard month={recapMonth} />}
-      {/* 출석·게임은 반반 작은 칸으로 (세로 길이 줄이기) */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 10 }}>
-        <AttendanceCard compact onOpenFree={() => onOpenFree?.()} />
-        <GameCard compact />
-      </div>
-
-      {missed && <QuickMove plan={missed} today={today} title="못 한 운동이 있어요" action="오늘 하기" />}
-      {ahead && <QuickMove plan={ahead} today={today} title="오늘 미리 할 수 있어요" action="미리 하기" />}
-
-      {plan ? (
-        <>
-          <DayHeaderChips plan={plan} />
-          {/* 운동 시작·완료 버튼을 동작 목록 위에: 스크롤 안 해도 바로 누를 수 있게 */}
-          <RequestBar plan={plan} today={today} />
-          <DayCard plan={plan} />
-          {/* 메모와 팁은 쪽지 하나로 (강도 올린 날은 안전 안내가 꼭 보이게) */}
-          {(plan.note || isWorkout(plan.kind)) && (
-            <div className="note" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-              {plan.note && <span>📌 {plan.note}</span>}
-              {isWorkout(plan.kind) && (!plan.note || isHard(plan)) && <span>{tipFor(plan)}</span>}
-            </div>
-          )}
-        </>
-      ) : (
-        <div className="card empty">관리자가 새 달 계획을 넣으면 여기에 나와요.</div>
-      )}
-
-      {next && !todayHasWorkout && (
-        <div className="card">
-          <span className="tape" style={{ top: -10, right: 22, transform: 'rotate(5deg)', background: 'rgba(201,217,166,.85)' }} />
-          <div className="muted small">다음 운동</div>
-          <div className="hand" style={{ fontSize: 22, marginTop: 2 }}>
-            {shortLabel(next.date)} {KIND_LABEL[next.kind]}
-            {next.kind !== 'treadmill' && next.kind !== 'cardio' ? ` ${repsOf(next)}회 × 3세트` : ''}
+      <div className="screen under" style={{ paddingBottom: 20 }}>
+        <div>
+          <h1 className="title">{title}</h1>
+          <div className="muted" style={{ fontSize: 15, marginTop: 5, lineHeight: 1.5 }}>
+            {todayHasWorkout && plan ? workoutMeta(plan) : plan?.note ?? (next ? `다음 운동은 ${shortLabel(next.date)} ${KIND_LABEL[next.kind]}` : '푹 쉬는 것도 운동이에요')}
           </div>
         </div>
-      )}
+
+        {missed && <QuickMove plan={missed} today={today} title="못 한 운동이 있어요" action="오늘 하기" />}
+        {ahead && <QuickMove plan={ahead} today={today} title="미리 해둘 수도 있어요" action="미리 하기" />}
+        {plan && <RequestBar plan={plan} today={today} onList={() => setPage('list')} />}
+        {/* 강도·안전 안내는 운동 목록에 있어요 */}
+        {todayHasWorkout && plan?.note && todayReq?.status !== 'approved' && <div className="note"><b>{plan.note}</b></div>}
+
+        <div>
+          <div className="halves">
+            <AttendanceTile onOpenFree={() => onOpenFree?.()} />
+            <GameTile />
+          </div>
+          <div className="list" style={{ borderTop: 0 }}>
+            <button onClick={() => setPage('room')}>
+              <b>우리 방 {room.have}개</b>
+              <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>{room.next ? `${room.left}번 더 하면 ${room.next.name}` : '다 모았어요'}<IconNext size={18} /></span>
+            </button>
+          </div>
+        </div>
+        <WeekStrip today={today} doneThisWeek={doneThisWeek} />
+        {recapMonth && <RecapCard month={recapMonth} />}
+        <InstallBanner />
+        <PushCard who="user" />
+      </div>
+
+      {page === 'list' && plan && <WorkoutPage plan={plan} today={today} onClose={() => setPage(null)} />}
+      {page === 'room' && <RoomPage onClose={() => setPage(null)} />}
+      {page === 'menu' && <SettingsSheet onClose={() => setPage(null)} />}
     </main>
   )
 }
 
-/** 이번 주 7일: 완료 도장, 추가 운동, 오늘 표시 */
+/** 신의 말풍선: 최근 일주일 안에 관리자가 남긴 한마디, 없으면 오늘에 맞는 말 */
+function bubbleFor(plan: DayPlan | undefined, done: boolean, requests: WorkoutRequest[], today: string) {
+  const last = [...requests].reverse().find((r) => r.status !== 'pending' && r.comment?.trim())
+  if (last && fromKey(today).getTime() - fromKey(last.date).getTime() <= 7 * 86400000) return last.comment!.trim()
+  if (done) return '오늘 최고였어. 이제 쉬어!'
+  if (!plan) return '오늘도 반가워!'
+  if (plan.kind === 'recovery') return '나이트 고생했어. 푹 자!'
+  if (!isWorkout(plan.kind)) return '오늘은 푹 쉬어. 물은 많이!'
+  const k = KIND_LABEL[plan.kind]
+  return `오늘은 ${k}${eulga(k)} 기다려!`
+}
+
+/** 이번 주 7일: 한 날, 운동 있는 날, 오늘 */
 function WeekStrip({ today, doneThisWeek }: { today: string; doneThisWeek: number }) {
   const { planOn, requestFor } = useStore()
-  const days = weekDays(today)
-  const extras = days.filter((d) => {
-    const p = planOn(d)
-    return requestFor(d)?.status === 'approved' && !(p && isWorkout(p.kind))
-  }).length
   const toBonus = Math.max(0, WEEKLY_GOAL - doneThisWeek)
-
   return (
-    <div className="card" style={{ padding: '10px 8px' }}>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: 2, textAlign: 'center' }}>
-        {days.map((d) => {
+    <div>
+      <div className="between small" style={{ marginBottom: 10 }}>
+        <b style={{ fontSize: 16, fontWeight: 800 }}>이번 주 {Math.min(doneThisWeek, WEEKLY_GOAL)} / {WEEKLY_GOAL}</b>
+        <span className="muted">{toBonus ? `${toBonus}번 더 하면 보너스` : '보너스 받았어요'}</span>
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: 4, textAlign: 'center' }}>
+        {weekDays(today).map((d) => {
           const p = planOn(d)
-          const r = requestFor(d)
+          const st = requestFor(d)?.status
           const work = !!p && isWorkout(p.kind)
           const isToday = d === today
-          const day = fromKey(d)
           return (
-            <div
-              key={d}
-              style={{ borderRadius: 10, padding: '3px 0 4px', background: isToday ? 'var(--brown)' : work ? 'var(--workday)' : 'transparent', color: isToday ? '#fff8ec' : 'var(--ink)' }}
-            >
-              <div style={{ fontSize: 11, color: isToday ? '#fff8ec' : day.getDay() === 0 ? 'var(--stamp)' : 'var(--muted)' }}>{dow(d)}</div>
-              <div style={{ fontSize: 15, fontWeight: 700 }}>{day.getDate()}</div>
-              <div style={{ height: 20, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                {r?.status === 'approved' ? (
-                  work ? (
-                    <span className="stamp" style={{ width: 20, height: 20, fontSize: 11, border: '1.5px solid var(--stamp)' }}>완</span>
-                  ) : (
-                    <span style={{ fontSize: 10, fontWeight: 700, background: '#e6f0d3', color: '#3b2f25', borderRadius: 6, padding: '0 4px' }}>+{EXTRA_POINTS}</span>
-                  )
-                ) : r?.status === 'pending' ? (
-                  <span style={{ fontSize: 10 }}>⏳</span>
-                ) : work && p ? (
-                  <span style={{ fontSize: 11, whiteSpace: 'nowrap' }}>{KIND_SHORT[p.kind]}</span>
-                ) : null}
-              </div>
+            <div key={d} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 5, padding: '9px 0', borderRadius: 12, background: isToday ? 'var(--green)' : work ? 'var(--mint)' : 'transparent', color: isToday ? '#fff' : 'var(--ink)' }}>
+              <span style={{ fontSize: 13, color: isToday ? '#fff' : 'var(--muted)' }}>{dow(d)}</span>
+              <span style={{ fontSize: 16, fontWeight: work ? 900 : 500 }}>{fromKey(d).getDate()}</span>
+              <span style={{ height: 24, fontSize: 12, fontWeight: 700, display: 'flex', alignItems: 'center', whiteSpace: 'nowrap' }}>
+                {st === 'approved' ? <Face who="user" size={24} /> : st === 'pending' ? '확인 중' : work && p ? KIND_SHORT[p.kind] : ''}
+              </span>
             </div>
           )
         })}
-      </div>
-      <div className="between" style={{ marginTop: 6, padding: '0 6px', fontSize: 12 }}>
-        <span className="muted">이번 주 {Math.min(doneThisWeek, WEEKLY_GOAL)} / {WEEKLY_GOAL}{extras ? ` · 추가 운동 ${extras}번` : ''}</span>
-        <span style={{ fontWeight: 700 }}>{toBonus ? `보너스까지 ${toBonus}번` : '이번 주 보너스 달성! 🎉'}</span>
       </div>
     </div>
   )
@@ -175,7 +170,7 @@ function QuickMove({ plan, today, title, action }: { plan: DayPlan; today: strin
   const go = async () => {
     const k = KIND_LABEL[plan.kind]
     const lines = [`${shortLabel(plan.date)} ${k}${eul(k)} 오늘 할까요?`]
-    if (base?.kind === 'recovery') lines.push('', '⚠️ 오늘은 나이트 다음 회복하는 날이에요. 몸이 괜찮을 때만 해주세요.')
+    if (base?.kind === 'recovery') lines.push('', '오늘은 나이트 다음 회복하는 날이에요. 몸이 괜찮을 때만 해주세요.')
     if (PLAN_BY_DATE[origin]?.place === 'parents' && base?.place !== 'parents') lines.push('', '본가가 아닌 날이라 집에서 할 수 있는 운동으로 바뀌어요.')
     if (!window.confirm(lines.join('\n'))) return
     setBusy(true)
@@ -183,15 +178,12 @@ function QuickMove({ plan, today, title, action }: { plan: DayPlan; today: strin
   }
 
   return (
-    <div className="card row" style={{ gap: 12, padding: '12px 14px', background: '#fffdf8', boxShadow: '0 0 0 2px var(--butter), 0 12px 24px -14px rgba(59,47,37,.5)' }}>
-      <span aria-hidden="true" style={{ fontSize: 24 }}>🔁</span>
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontWeight: 700, fontSize: 14 }}>{title}</div>
-        <div className="muted" style={{ fontSize: 12 }}>
-          {shortLabel(plan.date)} {KIND_LABEL[plan.kind]} · 같은 주라 옮길 수 있어요
-        </div>
+    <div className="between" style={{ background: 'var(--note)', borderRadius: 14, padding: '12px 12px 12px 14px' }}>
+      <div style={{ minWidth: 0 }}>
+        <div style={{ fontWeight: 800, fontSize: 16 }}>{title}</div>
+        <div className="muted small" style={{ marginTop: 2 }}>{shortLabel(plan.date)} {KIND_LABEL[plan.kind]}</div>
       </div>
-      <button className="btn sm" disabled={busy} onClick={go}>{action}</button>
+      <button className="btn sm dark" disabled={busy} onClick={go}>{action}</button>
     </div>
   )
 }

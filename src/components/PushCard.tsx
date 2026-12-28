@@ -17,12 +17,11 @@ export default function PushCard({ who }: { who: 'user' | 'admin' }) {
     who === 'admin' ? '운동 완료 요청이나 쿠폰 요청이 오면 바로 알려줘요' : '승인되거나 보너스를 받으면 바로 알려줘요'
 
   return (
-    <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '14px 16px', background: '#fffdf8' }}>
+    <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
       <div className="row" style={{ gap: 12 }}>
-        <span aria-hidden="true" style={{ fontSize: 26 }}>🔔</span>
         <div style={{ flex: 1 }}>
-          <div style={{ fontWeight: 700, fontSize: 14 }}>알림 켜기</div>
-          <div className="muted" style={{ fontSize: 12 }}>
+          <div style={{ fontWeight: 800, fontSize: 16 }}>알림 켜기</div>
+          <div className="muted" style={{ fontSize: 14, lineHeight: 1.5 }}>
             {state === 'need-install'
               ? '아이폰은 홈 화면에 추가한 앱에서만 알림을 받을 수 있어요'
               : state === 'denied'
@@ -46,11 +45,11 @@ export default function PushCard({ who }: { who: 'user' | 'admin' }) {
               }
             }}
           >
-            {busy ? '켜는 중…' : '켜기'}
+            {busy ? '켜는 중' : '켜기'}
           </button>
         )}
       </div>
-      {err && <div style={{ fontSize: 12, color: 'var(--stamp)' }}>{err}</div>}
+      {err && <div style={{ fontSize: 14, lineHeight: 1.5, color: 'var(--stamp)' }}>{err}</div>}
     </div>
   )
 }

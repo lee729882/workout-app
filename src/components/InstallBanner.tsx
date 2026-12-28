@@ -53,20 +53,20 @@ function DesktopModeHint() {
     <>
       <div className="card" style={{ padding: '12px 14px', background: 'var(--note)', boxShadow: 'none', width: '100%', display: 'flex', flexDirection: 'column', gap: 8 }}>
         <div className="between" style={{ gap: 8 }}>
-          <span style={{ fontWeight: 700, fontSize: 14 }}>📱 크롬 데스크톱 모드가 켜져 있어요</span>
+          <span style={{ fontWeight: 800, fontSize: 16 }}>크롬 데스크톱 모드가 켜져 있어요</span>
           <button aria-label="안내 닫기" onClick={hide} style={{ background: 'none', border: 0, padding: 2, color: 'var(--muted)', flex: 'none' }}>
             <IconClose size={18} />
           </button>
         </div>
         <div className="between" style={{ gap: 8 }}>
-          <span className="muted" style={{ fontSize: 12 }}>화면 크기는 앱이 맞춰 뒀어요</span>
+          <span className="muted" style={{ fontSize: 14 }}>화면 크기는 앱이 맞춰 뒀어요</span>
           <button className="btn sm" style={{ flex: 'none' }} onClick={() => setGuide(true)}>끄는 법</button>
         </div>
       </div>
       {guide && (
         <div className="sheet-bg" onClick={() => setGuide(false)}>
           <div className="sheet" role="dialog" aria-modal="true" aria-label="데스크톱 사이트 끄는 방법" onClick={(e) => e.stopPropagation()}>
-            <h2 className="hand" style={{ fontSize: 28, margin: 0 }}>데스크톱 모드 끄기</h2>
+            <h2 className="title">데스크톱 모드 끄기</h2>
             <p className="muted small" style={{ margin: 0 }}>
               크롬이 휴대폰을 컴퓨터인 척하게 만드는 설정이에요. 이게 켜져 있으면 앱이 작게 보여요.
             </p>
@@ -79,7 +79,7 @@ function DesktopModeHint() {
               </li>
               <li>이 앱을 완전히 닫았다가 다시 열면 끝!</li>
             </ol>
-            <div className="note" style={{ fontSize: 17 }}>
+            <div className="note">
               크롬 탭에서 열었을 때는 <b>⋮</b> 메뉴의 <b>데스크톱 사이트</b> 체크만 풀어도 돼요.
             </div>
             <button className="btn" onClick={() => setGuide(false)}>알겠어요</button>
@@ -120,20 +120,17 @@ function InstallCard({ dismissible }: { dismissible: boolean }) {
 
   return (
     <>
-      <div className="card row" style={{ gap: 12, padding: '12px 14px', background: '#fff', width: '100%' }}>
-        <img src="/apple-touch-icon.png" alt="" width={44} height={44} style={{ borderRadius: 12, flex: 'none' }} />
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontWeight: 700, fontSize: 14 }}>앱으로 설치하기</div>
-          <div className="muted" style={{ fontSize: 12 }}>
-            {copied ? '주소를 복사했어요. Safari에 붙여 넣어 열어주세요' : mode === 'open-external' ? '여기서는 설치가 안 돼요' : '다음부터 아이콘 눌러서 바로 열려요'}
-          </div>
+      <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: '12px 14px 14px' }}>
+        <div className="between" style={{ minHeight: 36 }}>
+          <b style={{ fontWeight: 800, fontSize: 16 }}>앱으로 설치하기</b>
+          {dismissible && (
+            <button className="icon-btn" aria-label="설치 안내 닫기" onClick={hide} style={{ margin: '-4px -10px -4px 0', color: 'var(--muted)' }}><IconClose size={18} /></button>
+          )}
         </div>
-        <button className="btn sm" onClick={onClick}>{label}</button>
-        {dismissible && (
-          <button aria-label="설치 안내 닫기" onClick={hide} style={{ background: 'none', border: 0, padding: 4, color: 'var(--muted)' }}>
-            <IconClose size={18} />
-          </button>
-        )}
+        <div className="muted small">
+          {copied ? '주소를 복사했어요. Safari에 붙여 넣어 열어주세요' : mode === 'open-external' ? '여기서는 설치가 안 돼요' : '아이콘을 눌러서 바로 열 수 있어요'}
+        </div>
+        <button className="btn sm dark" style={{ minHeight: 44 }} onClick={onClick}>{label}</button>
       </div>
       {guide && <GuideSheet ios={mode === 'ios'} onClose={() => setGuide(false)} />}
     </>
@@ -144,7 +141,7 @@ function GuideSheet({ ios, onClose }: { ios: boolean; onClose: () => void }) {
   return (
     <div className="sheet-bg" onClick={onClose}>
       <div className="sheet" role="dialog" aria-modal="true" aria-label="홈 화면에 추가하는 방법" onClick={(e) => e.stopPropagation()}>
-        <h2 className="hand" style={{ fontSize: 28, margin: 0 }}>홈 화면에 추가하기</h2>
+        <h2 className="title">홈 화면에 추가하기</h2>
         {ios ? (
           <ol style={{ margin: 0, paddingLeft: 20, display: 'flex', flexDirection: 'column', gap: 14, fontSize: 15, lineHeight: 1.5 }}>
             <li>
@@ -170,7 +167,7 @@ function GuideSheet({ ios, onClose }: { ios: boolean; onClose: () => void }) {
           </ol>
         )}
         {ios && (
-          <div className="note" style={{ fontSize: 17 }}>
+          <div className="note">
             아래 버튼들이 안 보이면 화면을 살짝 위로 올려보세요. 꼭 <b>Safari</b>에서 해야 해요!
           </div>
         )}

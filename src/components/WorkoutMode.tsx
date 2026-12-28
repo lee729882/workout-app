@@ -6,7 +6,11 @@ import { KIND_LABEL, type DayPlan } from '../data/plan'
 import { movesFor, repsOf, restFor, videoUrl } from '../data/routines'
 import { SETS, workoutSteps, isSetDone, setKey } from '../lib/checks'
 import { useStore } from '../lib/store'
-import { IconClose, IconPlay } from './Icons'
+import { PigArt } from './Characters'
+import { IconCheck, IconClose } from './Icons'
+import MoveVideo from './MoveVideo'
+
+const VIDEO_KEY = 'oww.workout.video'
 
 const buzz = (p: number[]) => {
   try {
@@ -43,11 +47,25 @@ export default function WorkoutMode({ plan, onClose, onFinish }: { plan: DayPlan
 
   const [step, setStep] = useState(firstTodo === -1 ? steps.length : firstTodo)
   const [restUntil, setRestUntil] = useState<number | null>(null)
-  const [restTotal, setRestTotal] = useState(rest.set)
   // 30초 동작: 시작을 누르면 끝나는 시각
   const [workUntil, setWorkUntil] = useState<number | null>(null)
   const [now, setNow] = useState(() => Date.now())
   const started = useRef(Date.now())
+  const [showVideo, setShowVideo] = useState(() => {
+    try {
+      return localStorage.getItem(VIDEO_KEY) !== 'off'
+    } catch {
+      return true
+    }
+  })
+  const flipVideo = () => {
+    setShowVideo(!showVideo)
+    try {
+      localStorage.setItem(VIDEO_KEY, showVideo ? 'off' : 'on')
+    } catch {
+      /* noop */
+    }
+  }
   useWakeLock()
 
   useEffect(() => {
@@ -85,7 +103,6 @@ export default function WorkoutMode({ plan, onClose, onFinish }: { plan: DayPlan
       return
     }
     const secs = next.move === cur.move ? rest.set : rest.move
-    setRestTotal(secs)
     setRestUntil(Date.now() + secs * 1000)
     setStep(nextIdx)
   }
@@ -99,99 +116,97 @@ export default function WorkoutMode({ plan, onClose, onFinish }: { plan: DayPlan
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [workLeft])
-  const ring = 2 * Math.PI * 104
+  const video = showVideo && !finished && move.yt
   const progress = Math.round((Math.min(step, steps.length) / steps.length) * 100)
+  const amount = move.secs ? `${move.secs}초` : `${reps}회`
 
   return (
-    <div className="open-stage" style={{ background: '#3b2f25', color: '#fff8ec' }} role="dialog" aria-modal="true" aria-label="운동 중">
-      <div className="open-inner" style={{ display: 'flex', flexDirection: 'column', gap: 14, padding: 'calc(20px + var(--safe-t)) 20px calc(24px + var(--safe-b))' }}>
-        <div className="between">
-          <span style={{ fontSize: 13, opacity: 0.85 }}>
-            {KIND_LABEL[plan.kind]} · {finished ? '끝!' : `${SETS}세트 중 ${cur.set + 1}세트`}
-          </span>
-          <span className="row" style={{ gap: 6 }}>
-            <span style={{ fontSize: 13, opacity: 0.85 }}>⏱ {elapsed}</span>
-            <button aria-label="운동 모드 닫기" onClick={onClose} style={{ background: 'none', border: 0, color: '#fff8ec', padding: 6 }}><IconClose /></button>
-          </span>
-        </div>
-        <div style={{ height: 6, borderRadius: 99, background: 'rgba(255,248,236,.2)', overflow: 'hidden' }}>
-          <div style={{ width: `${progress}%`, height: '100%', background: 'var(--butter)', transition: 'width .3s' }} />
-        </div>
-
-        {finished ? (
-          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 12, textAlign: 'center' }}>
-            <div className="hand" style={{ fontSize: 56, color: 'var(--butter)' }}>다 했다!</div>
-            <div style={{ fontSize: 15, opacity: 0.9 }}>{moves.length}동작 × {SETS}세트 · {minutes}분 걸렸어요</div>
-            <div className="hand" style={{ fontSize: 20, opacity: 0.9 }}>마무리 스트레칭 5분도 잊지 말기!</div>
-            <button className="btn" style={{ width: '100%', marginTop: 16, background: 'var(--butter)', color: 'var(--ink)' }} onClick={onFinish}>
-              완료 요청 보내기
-            </button>
-            <button className="btn" style={{ width: '100%', background: 'rgba(255,248,236,.12)' }} onClick={onClose}>닫기</button>
-          </div>
-        ) : resting ? (
-          <>
-            <div className="hand" style={{ textAlign: 'center', fontSize: 26, color: 'var(--butter)', marginTop: 8 }}>쉬는 시간</div>
-            <div style={{ position: 'relative', width: 240, height: 240, margin: '0 auto' }}>
-              <svg viewBox="0 0 240 240" width="240" height="240" aria-hidden="true" style={{ transform: 'rotate(-90deg)' }}>
-                <circle cx="120" cy="120" r="104" fill="none" stroke="rgba(255,248,236,.15)" strokeWidth="16" />
-                <circle cx="120" cy="120" r="104" fill="none" stroke="var(--butter)" strokeWidth="16" strokeLinecap="round" strokeDasharray={`${(left / restTotal) * ring} ${ring}`} />
-              </svg>
-              <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }} role="timer" aria-live="off">
-                <span className="hand" style={{ fontSize: 76, lineHeight: 1 }}>{left}</span>
-                <span style={{ fontSize: 13, opacity: 0.8 }}>초 남음 · {restTotal === rest.set ? `세트 사이 ${rest.set}초` : `동작 사이 ${rest.move}초`}</span>
-              </div>
-            </div>
-            <NextCard name={move.name} both={move.bothSides} amount={move.secs ? `${move.secs}초` : `${reps}회`} weight={move.weight} tip={move.tip} label={`다음: ${cur.set + 1}세트`} />
-            <div className="row" style={{ marginTop: 'auto' }}>
-              <button className="btn" style={{ flex: 1, background: 'rgba(255,248,236,.12)' }} onClick={() => setRestUntil((t) => (t ?? Date.now()) + 10000)}>+10초</button>
-              <button className="btn" style={{ flex: 2, background: 'var(--butter)', color: 'var(--ink)' }} onClick={() => setRestUntil(null)}>바로 시작</button>
-            </div>
-          </>
-        ) : (
-          <>
-            <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 10, textAlign: 'center' }}>
-              <div style={{ fontSize: 14, opacity: 0.8 }}>동작 {cur.move + 1} / {moves.length}</div>
-              <div className="hand" style={{ fontSize: move.name.length + (move.bothSides ? 5 : 0) > 9 ? 34 : 44, lineHeight: 1.15, wordBreak: 'keep-all' }}>{move.name}{move.bothSides ? ' (양쪽)' : ''}</div>
-              <div className="hand" style={{ fontSize: 64, color: 'var(--butter)', lineHeight: 1 }} role={workLeft !== null ? 'timer' : undefined}>
-                {move.secs ? `${workLeft ?? move.secs}초` : `${reps}회`}
-              </div>
-              {move.secs && <div style={{ fontSize: 13, opacity: 0.8 }}>{workLeft !== null ? '멈추지 말고 계속!' : '시작을 누르면 30초를 세어줘요'}</div>}
-              <div style={{ fontSize: 15 }}>{move.weight}{move.bothSides ? ' · 양쪽 각각' : ''}</div>
-              <div style={{ fontSize: 14, opacity: 0.85, lineHeight: 1.6, background: 'rgba(255,248,236,.08)', borderRadius: 14, padding: '12px 14px', textAlign: 'left' }}>
-                {move.tip}
-                <div style={{ marginTop: 6 }}>
-                  <a href={videoUrl(move.video)} target="_blank" rel="noreferrer" style={{ color: 'var(--butter)', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                    <IconPlay size={14} /> 자세 영상
-                  </a>
-                </div>
-              </div>
-            </div>
-            {move.secs && workLeft === null ? (
-              <button className="btn" style={{ background: 'var(--butter)', color: 'var(--ink)', minHeight: 64, fontSize: 19 }} onClick={() => setWorkUntil(Date.now() + move.secs! * 1000)}>
-                ⏱ {move.secs}초 시작
-              </button>
-            ) : (
-              <button className="btn" style={{ background: 'var(--butter)', color: 'var(--ink)', minHeight: 64, fontSize: 19 }} onClick={doneSet}>
-                {workLeft !== null ? '여기까지 할게요' : next ? '세트 끝! 쉬기' : '마지막 세트 끝!'}
+    <div className="open-stage" style={{ background: 'var(--green)', color: '#fff' }} role="dialog" aria-modal="true" aria-label="운동 중">
+      <div className="open-inner" style={{ display: 'flex', flexDirection: 'column', overflowY: 'auto', paddingTop: 'calc(8px + var(--safe-t))', paddingBottom: 'calc(20px + var(--safe-b))' }}>
+        <div className="between" style={{ padding: '0 6px 0 20px', flex: 'none', minHeight: 48 }}>
+          <span style={{ fontSize: 15, fontWeight: 700 }}>{finished ? KIND_LABEL[plan.kind] : `${cur.move + 1} / ${moves.length} 동작`}</span>
+          <span className="row" style={{ gap: 4 }}>
+            <span style={{ fontSize: 15 }}>{elapsed}</span>
+            {!finished && move.yt && (
+              <button onClick={flipVideo} aria-pressed={showVideo} style={{ background: 'none', border: 0, fontSize: 15, minHeight: 44, padding: '0 10px', textDecoration: 'underline', textUnderlineOffset: 4 }}>
+                {showVideo ? '영상 끄기' : '영상 켜기'}
               </button>
             )}
-            {next && <div style={{ textAlign: 'center', fontSize: 12, opacity: 0.7 }}>다음: {moves[next.move].name} · {next.set + 1}세트</div>}
-          </>
+            <button className="icon-btn" aria-label="운동 모드 닫기" onClick={onClose}><IconClose /></button>
+          </span>
+        </div>
+        <div style={{ height: 5, flex: 'none', background: 'var(--green-2)' }}>
+          <div style={{ width: `${progress}%`, height: '100%', background: '#fff', transition: 'width .3s' }} />
+        </div>
+
+        {/* 운동할 때와 쉴 때 같은 자리에 둬서, 세트가 바뀌어도 영상이 처음부터 다시 시작하지 않아요 */}
+        {video && <MoveVideo id={video} name={move.name} clip={move.clip} />}
+
+        {finished ? (
+          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 14, textAlign: 'center', padding: '0 20px' }}>
+            <PigArt size={190} pose="cheer" />
+            <h1 className="title" style={{ fontSize: 40 }}>다 했다!</h1>
+            <div style={{ fontSize: 16, lineHeight: 1.6 }}>{moves.length}동작 3세트, {minutes}분 걸렸어요.<br />스트레칭 5분도 잊지 말기!</div>
+            <button className="btn white" style={{ width: '100%', marginTop: 14 }} onClick={onFinish}>신님한테 알리기</button>
+            <button className="btn" style={{ width: '100%', background: 'var(--green-2)' }} onClick={onClose}>닫기</button>
+          </div>
+        ) : resting ? (
+          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', padding: '20px 20px 0', gap: 14 }}>
+            <div className="between" style={{ flex: 1, minHeight: 170 }}>
+              <div>
+                <div style={{ fontSize: 17, fontWeight: 700 }}>숨 고르기</div>
+                <div className="hand" role="timer" aria-live="off" style={{ fontSize: 124, lineHeight: 1.1 }}>{left}</div>
+              </div>
+              <PigArt size={140} pose="tired" />
+            </div>
+            <div style={{ borderTop: '1px solid #6e938b', paddingTop: 14, display: 'flex', flexDirection: 'column', gap: 5 }}>
+              <div style={{ fontSize: 20, fontWeight: 800 }}>{move.name} {cur.set + 1}세트</div>
+              <div style={{ fontSize: 15, color: '#d3e2de' }}>{amount} · {move.weight}{move.bothSides ? ' · 양쪽 각각' : ''}</div>
+            </div>
+            <div className="row">
+              <button className="btn" style={{ minHeight: 62, background: 'var(--green-2)' }} onClick={() => setRestUntil((t) => (t ?? Date.now()) + 10000)}>10초 더</button>
+              <button className="btn white" style={{ flex: 1, minHeight: 62 }} onClick={() => setRestUntil(null)}>바로 시작</button>
+            </div>
+          </div>
+        ) : (
+          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', padding: '20px 20px 0', gap: 14 }}>
+            <div>
+              <h1 className="title" style={{ fontSize: 32 }}>{move.name}</h1>
+              <div style={{ fontSize: 16, color: '#d3e2de', marginTop: 4 }}>{move.weight}{move.bothSides ? ' · 양쪽 각각' : ''}</div>
+            </div>
+            <div className="between">
+              <div className="hand" style={{ fontSize: 54, lineHeight: 1.1 }} role={workLeft !== null ? 'timer' : undefined}>
+                {move.secs ? `${workLeft ?? move.secs}초` : amount}
+              </div>
+              <div className="row" aria-label={`${SETS}세트 중 ${cur.set + 1}세트`} style={{ gap: 8 }}>
+                {Array.from({ length: SETS }, (_, n) => {
+                  const on = isSetDone(items, cur.move, n)
+                  const now = n === cur.set
+                  return (
+                    <span key={n} aria-hidden="true" style={{ width: 42, height: 42, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 16, fontWeight: 800, border: `2px solid ${now || on ? '#fff' : '#8fb0a8'}`, background: on ? '#fff' : 'transparent', color: on ? 'var(--green)' : now ? '#fff' : '#c5d6d1' }}>
+                      {on ? <IconCheck size={20} strokeWidth={3} /> : n + 1}
+                    </span>
+                  )
+                })}
+              </div>
+            </div>
+            <div style={{ flex: 1, display: 'flex', alignItems: 'flex-end', gap: 8 }}>
+              <div style={{ flex: 1, fontSize: 15, lineHeight: 1.6, alignSelf: 'flex-start' }}>
+                {move.tip}
+                <div><a href={videoUrl(move.video)} target="_blank" rel="noreferrer" style={{ color: '#fff', display: 'inline-block', padding: '8px 0' }}>다른 영상 찾아보기</a></div>
+              </div>
+              <span className="tall-only"><PigArt size={104} pose="cheer" /></span>
+            </div>
+            {move.secs && workLeft === null ? (
+              <button className="btn white" style={{ minHeight: 64, fontSize: 19 }} onClick={() => setWorkUntil(Date.now() + move.secs! * 1000)}>{move.secs}초 시작</button>
+            ) : (
+              <button className="btn white" style={{ minHeight: 64, fontSize: 19 }} onClick={doneSet}>
+                {workLeft !== null ? '여기까지 할게요' : next ? `${cur.set + 1}세트 끝, ${next.move === cur.move ? rest.set : rest.move}초 쉬기` : '마지막 세트 끝!'}
+              </button>
+            )}
+          </div>
         )}
       </div>
-    </div>
-  )
-}
-
-function NextCard(p: { name: string; both?: boolean; amount: string; weight: string; tip: string; label: string }) {
-  return (
-    <div style={{ background: 'rgba(255,248,236,.08)', borderRadius: 16, padding: '14px 16px' }}>
-      <div style={{ fontSize: 12, opacity: 0.7 }}>{p.label}</div>
-      <div className="between">
-        <span className="hand" style={{ fontSize: 26 }}>{p.name}{p.both ? ' (양쪽)' : ''}</span>
-        <span style={{ fontSize: 14, whiteSpace: 'nowrap' }}>{p.amount} · {p.weight}</span>
-      </div>
-      <div style={{ fontSize: 12, opacity: 0.8, lineHeight: 1.5 }}>{p.tip}</div>
     </div>
   )
 }

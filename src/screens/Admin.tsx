@@ -1,16 +1,17 @@
 import { useState } from 'react'
-import { God, Pig } from '../components/Avatars'
+import { GodBody, PigBody } from '../components/Characters'
 import InstallBanner from '../components/InstallBanner'
 import PushCard from '../components/PushCard'
-import { KIND_LABEL } from '../data/plan'
-import { movesFor, repsOf } from '../data/routines'
+import { movesFor } from '../data/routines'
 import { setsDone } from '../lib/checks'
 import { fromKey, longLabel, shortLabel, timeLabel, toKey, todayKey, weekStart } from '../lib/date'
 import { gameStatus, useStore, type CouponStatus, type WorkoutRequest } from '../lib/store'
 import { Ticket } from './Coupons'
 import { DAILY_LABEL, DEFAULT_DAILY, GAME_META, GAME_ORDER, expectedPoints, type DailyKey, type GameId, type Prize } from '../data/daily'
 import { eul } from '../lib/text'
-import { IconTrash } from '../components/Icons'
+import { IconMenu, IconNext, IconTrash } from '../components/Icons'
+import SettingsSheet from '../components/Settings'
+import { workoutTitle } from '../lib/title'
 import { EXTRA_POINTS, GRADE_COLOR, GRADE_LABEL, POINTS_PER_WORKOUT, WEEKLY_GOAL, percent, type Grade, type Reward } from '../data/rewards'
 
 /** 관리자: 상품 추가/수정/빼기 + 확률 조정 */
@@ -32,23 +33,22 @@ export function AdminShop() {
   return (
     <main className="screen">
       <h1 className="title">상점 설정</h1>
-      <p className="muted small" style={{ margin: '-6px 0 0', lineHeight: 1.5 }}>
+      <p className="muted small" style={{ margin: '-8px 0 0', lineHeight: 1.6 }}>
         상품 이름을 누르면 고치거나 뺄 수 있어요. 숫자끼리의 <b>비율</b>로 뽑고, 오른쪽이 실제 확률이에요.
       </p>
 
       {(['legend', 'rare', 'common'] as Grade[]).map((g) => (
         <div key={g} className="card" style={{ padding: '10px 16px' }}>
           <div className="between">
-            <span className="chip solid" style={{ background: GRADE_COLOR[g] }}>{GRADE_LABEL[g]}</span>
+            <h2 className="h2" style={{ color: GRADE_COLOR[g] }}>{GRADE_LABEL[g]}</h2>
             <button
               className="btn sm ghost"
-              style={{ minHeight: 32 }}
               onClick={() => {
                 setNewGrade(g)
                 setEditing('new')
               }}
             >
-              ＋ 상품 추가
+              상품 추가
             </button>
           </div>
           {preview.filter((r) => r.grade === g).length === 0 && <div className="muted small" style={{ padding: '10px 0 2px' }}>상품이 없어요</div>}
@@ -56,28 +56,28 @@ export function AdminShop() {
             .filter((r) => r.grade === g)
             .map((r) => (
               // 이름 한 줄 + 숫자 조절 한 줄 (좁은 화면에서도 이름이 안 꺾여요)
-              <div key={r.id} style={{ padding: '10px 0 8px', borderBottom: '1.5px dashed var(--line)' }}>
+              <div key={r.id} style={{ padding: '10px 0 8px', borderBottom: '1px solid var(--line)' }}>
                 <div className="between" style={{ marginBottom: 6 }}>
                   <button
                     onClick={() => setEditing(rewards.find((x) => x.id === r.id) ?? null)}
-                    style={{ flex: 1, minWidth: 0, fontSize: 15, fontWeight: 700, textAlign: 'left', background: 'none', border: 0, padding: 0, color: 'var(--ink)' }}
+                    style={{ flex: 1, minWidth: 0, minHeight: 40, fontSize: 16, fontWeight: 700, textAlign: 'left', background: 'none', border: 0, padding: 0, color: 'var(--ink)' }}
                   >
-                    {r.refund ? `꽝 (${r.refund}P 환급)` : r.name} <span className="muted" style={{ fontSize: 12, fontWeight: 400 }}>✎ 고치기</span>
+                    {r.refund ? `꽝 (${r.refund}P 돌려줌)` : r.name}
                   </button>
                   <span style={{ fontWeight: 700, fontSize: 16, whiteSpace: 'nowrap' }}>{percent(r.weight, preview)}%</span>
                 </div>
                 <div className="row" style={{ gap: 8, justifyContent: 'flex-end' }}>
-                  <span className="muted" style={{ fontSize: 12, marginRight: 'auto' }}>뽑힐 숫자</span>
-                <button className="btn sm ghost" aria-label={`${r.name} 줄이기`} style={{ padding: '0 10px' }} onClick={() => set(r.id, r.weight - 1)}>−</button>
+                  <span className="muted" style={{ fontSize: 14, marginRight: 'auto' }}>뽑힐 숫자</span>
+                <button className="btn sm ghost" aria-label={`${r.name} 줄이기`} style={{ padding: '0 14px' }} onClick={() => set(r.id, r.weight - 1)}>−</button>
                 <input
                   type="number"
                   inputMode="numeric"
                   aria-label={`${r.name} 가중치`}
                   value={r.weight}
                   onChange={(e) => set(r.id, Number(e.target.value) || 0)}
-                  style={{ width: 52, height: 36, textAlign: 'center', borderRadius: 10, border: '1.5px solid var(--line-2)', fontSize: 15, background: '#fffdf8' }}
+                  className="num-input"
                 />
-                <button className="btn sm ghost" aria-label={`${r.name} 늘리기`} style={{ padding: '0 10px' }} onClick={() => set(r.id, r.weight + 1)}>+</button>
+                <button className="btn sm ghost" aria-label={`${r.name} 늘리기`} style={{ padding: '0 14px' }} onClick={() => set(r.id, r.weight + 1)}>+</button>
                 </div>
               </div>
             ))}
@@ -99,9 +99,9 @@ export function AdminShop() {
           }
         }}
       >
-        {busy ? '저장 중…' : saved && !changed ? '저장했어요 ✓' : '저장하기'}
+        {busy ? '저장 중' : saved && !changed ? '저장했어요' : '저장하기'}
       </button>
-      <p className="muted" style={{ fontSize: 12, margin: 0 }}>
+      <p className="muted" style={{ fontSize: 14, margin: 0 }}>
         저장하면 운동러 상점에 바로 반영돼요.{mode === 'local' ? ' (임시 모드: 이 기기에만 저장)' : ''}
       </p>
 
@@ -153,19 +153,19 @@ function DailySettings() {
         setSaved(false)
         onChange(clamp(Number(e.target.value)))
       }}
-      style={{ width: 56, height: 34, textAlign: 'center', borderRadius: 10, border: '1.5px solid var(--line-2)', fontSize: 14, background: '#fffdf8' }}
+      className="num-input"
     />
   )
 
   return (
     <>
-      <h2 className="hand" style={{ fontSize: 28, margin: '18px 0 0' }}>출석 · 게임 설정</h2>
-      <p className="muted small" style={{ margin: '-6px 0 0', lineHeight: 1.5 }}>
+      <h2 className="title" style={{ marginTop: 26 }}>출석 · 게임 설정</h2>
+      <p className="muted small" style={{ margin: '-8px 0 0', lineHeight: 1.5 }}>
         하루 평균 약 <b>{perDay.toFixed(1)}P</b> (출석 + 둘 다 출석 + 게임). 운동 포인트보다 작게 두는 걸 추천해요.
       </p>
       <div className="card" style={{ padding: '6px 16px' }}>
         {keys.map((k) => (
-          <div key={k} className="between" style={{ padding: '8px 0', borderBottom: '1.5px dashed var(--line)' }}>
+          <div key={k} className="between" style={{ padding: '8px 0', borderBottom: '1px solid var(--line)' }}>
             <span style={{ fontSize: 14 }}>{DAILY_LABEL[k]}</span>
             {num(n[k], (v) => setN((c) => ({ ...c, [k]: k === 'streak_goal' ? Math.max(v, 1) : v })), DAILY_LABEL[k])}
           </div>
@@ -174,21 +174,21 @@ function DailySettings() {
       {GAME_ORDER.map((game) => (
         <div key={game} className="card" style={{ padding: '10px 16px' }}>
           <div className="between">
-            <span style={{ fontWeight: 700 }}>{GAME_META[game].emoji} {GAME_META[game].title}</span>
-            <span className="muted" style={{ fontSize: 12 }}>{game === 'ox' ? '정답/오답 포인트' : `평균 ${expectedPoints(g[game]).toFixed(1)}P`}</span>
+            <span style={{ fontWeight: 700 }}>{GAME_META[game].title}</span>
+            <span className="muted" style={{ fontSize: 14 }}>{game === 'ox' ? '정답/오답 포인트' : `평균 ${expectedPoints(g[game]).toFixed(1)}P`}</span>
           </div>
-          <div className="row muted" style={{ fontSize: 11, padding: '6px 0 0', gap: 8 }}>
+          <div className="row muted" style={{ fontSize: 13, padding: '6px 0 0', gap: 8 }}>
             <span style={{ flex: 1 }}>{game === 'wheel' ? '칸 (시계 방향)' : '결과'}</span>
-            <span style={{ width: 56, textAlign: 'center' }}>포인트</span>
-            {game !== 'ox' && <span style={{ width: 56, textAlign: 'center' }}>뽑힐 숫자</span>}
+            <span style={{ width: 60, textAlign: 'center' }}>포인트</span>
+            {game !== 'ox' && <span style={{ width: 60, textAlign: 'center' }}>뽑힐 숫자</span>}
             {game !== 'ox' && <span style={{ width: 44, textAlign: 'right' }}>확률</span>}
           </div>
           {g[game].map((p, i) => {
             const total = g[game].reduce((s, x) => s + x.weight, 0)
             return (
               <div key={i} className="row" style={{ padding: '6px 0', gap: 8 }}>
-                <span style={{ flex: 1, fontSize: 14 }}>{p.kind === 'discount' ? '박스 할인권' : p.label}</span>
-                {p.kind === 'discount' ? <span style={{ width: 56, textAlign: 'center' }} className="muted">-</span> : num(p.points, (v) => setPrize(game, i, 'points', v), `${p.label} 포인트`)}
+                <span style={{ flex: 1, fontSize: 14 }}>{p.kind === 'discount' ? '상자 할인권' : p.label}</span>
+                {p.kind === 'discount' ? <span style={{ width: 60, textAlign: 'center' }} className="muted">-</span> : num(p.points, (v) => setPrize(game, i, 'points', v), `${p.label} 포인트`)}
                 {game !== 'ox' && num(p.weight, (v) => setPrize(game, i, 'weight', v), `${p.label} 뽑힐 숫자`)}
                 {game !== 'ox' && <span style={{ width: 44, textAlign: 'right', fontSize: 13, fontWeight: 700 }}>{total ? Math.round((p.weight / total) * 100) : 0}%</span>}
               </div>
@@ -216,7 +216,7 @@ function DailySettings() {
           }
         }}
       >
-        {busy ? '저장 중…' : saved ? '저장했어요 ✓' : '출석 · 게임 설정 저장'}
+        {busy ? '저장 중' : saved ? '저장했어요' : '출석 · 게임 설정 저장'}
       </button>
     </>
   )
@@ -231,17 +231,16 @@ function GiftSheet({ onClose }: { onClose: () => void }) {
   return (
     <div className="sheet-bg" onClick={onClose}>
       <div className="sheet" role="dialog" aria-modal="true" aria-label="쿠폰 선물하기" onClick={(e) => e.stopPropagation()}>
-        <h2 className="hand" style={{ fontSize: 28, margin: 0 }}>쿠폰 선물하기</h2>
+        <h2 className="title">쿠폰 선물하기</h2>
         <p className="muted small" style={{ margin: 0 }}>고르면 운동러 쿠폰함에 바로 들어가고 알림이 가요. 생일이나 특별한 날에 써요.</p>
+        <div className="list">
         {(['legend', 'rare', 'common'] as Grade[]).map((g) =>
           list
             .filter((r) => r.grade === g)
             .map((r) => (
               <button
                 key={r.id}
-                className="card row"
                 disabled={busy}
-                style={{ border: 0, gap: 12, padding: '12px 14px', textAlign: 'left' }}
                 onClick={async () => {
                   if (!window.confirm(`${r.name}${eul(r.name)} 선물할까요?`)) return
                   setBusy(true)
@@ -253,13 +252,13 @@ function GiftSheet({ onClose }: { onClose: () => void }) {
                   }
                 }}
               >
-                <span className="chip solid" style={{ background: GRADE_COLOR[g] }}>{GRADE_LABEL[g]}</span>
-                <span style={{ flex: 1, fontSize: 15 }}>{r.name}</span>
-                <span aria-hidden="true">🎁</span>
+                <b>{r.name}</b>
+                <span style={{ color: GRADE_COLOR[g], fontWeight: 800 }}>{GRADE_LABEL[g]}</span>
               </button>
             )),
         )}
-        <button className="btn ghost" style={{ minHeight: 44 }} onClick={onClose}>닫기</button>
+        </div>
+        <button className="btn ghost" onClick={onClose}>닫기</button>
       </div>
     </div>
   )
@@ -287,7 +286,7 @@ function RewardSheet({ reward, onClose }: { reward: Reward; onClose: () => void 
   return (
     <div className="sheet-bg" onClick={onClose}>
       <div className="sheet" role="dialog" aria-modal="true" aria-label={isNew ? '상품 추가' : '상품 고치기'} onClick={(e) => e.stopPropagation()}>
-        <h2 className="hand" style={{ fontSize: 28, margin: 0 }}>{isNew ? '상품 추가' : '상품 고치기'}</h2>
+        <h2 className="title">{isNew ? '상품 추가' : '상품 고치기'}</h2>
         {!isMiss && (
           <div className="row" role="radiogroup" aria-label="등급" style={{ gap: 6 }}>
             {(['common', 'rare', 'legend'] as Grade[]).map((g) => (
@@ -297,7 +296,7 @@ function RewardSheet({ reward, onClose }: { reward: Reward; onClose: () => void 
                 aria-checked={r.grade === g}
                 className="chip solid"
                 onClick={() => setR({ ...r, grade: g })}
-                style={{ background: r.grade === g ? GRADE_COLOR[g] : '#fff', boxShadow: r.grade === g ? 'inset 0 0 0 2px var(--brown)' : 'inset 0 0 0 1.5px var(--line-2)', fontSize: 14, padding: '6px 14px', border: 0 }}
+                style={{ flex: 1, justifyContent: 'center', minHeight: 48, background: r.grade === g ? GRADE_COLOR[g] : '#fff', color: r.grade === g ? '#fff' : 'var(--ink)', boxShadow: r.grade === g ? 'none' : 'inset 0 0 0 2px var(--line-2)', fontSize: 16, border: 0 }}
               >
                 {GRADE_LABEL[g]}
               </button>
@@ -334,7 +333,7 @@ function RewardSheet({ reward, onClose }: { reward: Reward; onClose: () => void 
             </button>
           )}
           <button className="btn" style={{ flex: 2 }} disabled={!ok || busy} onClick={() => run(() => saveReward({ ...r, name: r.name.trim(), stub: r.stub.trim(), desc: r.desc.trim() }))}>
-            {busy ? '저장 중…' : isNew ? '추가하기' : '저장하기'}
+            {busy ? '저장 중' : isNew ? '추가하기' : '저장하기'}
           </button>
         </div>
         <button className="btn ghost" style={{ minHeight: 44 }} onClick={onClose}>닫기</button>
@@ -344,9 +343,9 @@ function RewardSheet({ reward, onClose }: { reward: Reward; onClose: () => void 
 }
 
 const COUPON_TABS: { id: CouponStatus; label: string }[] = [
-  { id: 'owned', label: '보유' },
-  { id: 'requested', label: '요청 중' },
-  { id: 'used', label: '사용 완료' },
+  { id: 'owned', label: '가진 것' },
+  { id: 'requested', label: '기다리는 중' },
+  { id: 'used', label: '쓴 것' },
 ]
 
 /** 관리자: 운동러 쿠폰 전체 보기 · 아무 쿠폰이나 지우기 */
@@ -357,8 +356,8 @@ function CouponManager() {
 
   return (
     <>
-      <h2 className="hand" style={{ fontSize: 28, margin: '18px 0 0' }}>운동러 쿠폰 관리</h2>
-      <p className="muted small" style={{ margin: '-6px 0 0' }}>잘못 나왔거나 정리하고 싶은 쿠폰을 바로 지울 수 있어요. 지우면 되돌릴 수 없어요.</p>
+      <h2 className="title" style={{ marginTop: 26 }}>운동러 쿠폰 관리</h2>
+      <p className="muted small" style={{ margin: '-8px 0 0' }}>잘못 나왔거나 정리하고 싶은 쿠폰을 바로 지울 수 있어요. 지우면 되돌릴 수 없어요.</p>
       <div className="seg" role="tablist">
         {COUPON_TABS.map((t) => (
           <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}>
@@ -396,6 +395,7 @@ export function AdminApprove({ onGo }: { onGo?: (tab: string) => void }) {
   const { requests, coupons, resolveCoupon, deleteCoupon, balance, hasWorkout, rewardOf, attendance, streak, resetGame } = store
   const [gifting, setGifting] = useState(false)
   const [resetting, setResetting] = useState(false)
+  const [menu, setMenu] = useState(false)
   const today = todayKey()
   const attendedToday = attendance.some((a) => a.role === 'user' && a.date === today)
   const game = gameStatus(store, today)
@@ -426,107 +426,91 @@ export function AdminApprove({ onGo }: { onGo?: (tab: string) => void }) {
     return n === 0 ? 'D-day' : `D-${n}`
   }
 
+  const total = pending.length + couponReqs.length
+  const gameText = !playedToday ? '오늘은 아직 안 했어요' : playedToday.points ? `오늘 ${playedToday.points}P 받았어요` : `오늘은 ${playedToday.label}`
+
   return (
-    <main className="screen">
-      <InstallBanner />
-      <PushCard who="admin" />
-      <div className="row" style={{ gap: 10 }}>
-        <span style={{ width: 44, height: 44, borderRadius: '50%', overflow: 'hidden', flex: 'none', boxShadow: '0 0 0 2px var(--butter)' }}>
-          <God size={52} />
-        </span>
-        <span className="chip solid" style={{ background: 'var(--brown)', color: '#fff8ec' }}>관리자 모드</span>
-        <span className="muted small">{longLabel(today)}</span>
+    <main style={{ paddingBottom: 'calc(84px + var(--safe-b))' }}>
+      <div className="scene" style={{ background: 'var(--sky)', color: 'var(--ink)' }}>
+        <svg viewBox="0 20 390 226" aria-hidden="true" style={{ display: 'block', width: '100%', height: 'auto' }}>
+          <g fill="#fff"><ellipse cx="60" cy="98" rx="38" ry="12" /><ellipse cx="86" cy="88" rx="24" ry="13" /><ellipse cx="288" cy="232" rx="104" ry="30" /><ellipse cx="238" cy="216" rx="44" ry="26" /><ellipse cx="330" cy="214" rx="46" ry="28" /></g>
+          <GodBody x={228} y={74} s={0.98} />
+          <path d="M0 250 V236 Q100 220 210 250 Z" fill="#fff" />
+        </svg>
+        <div className="scene-bar">
+          <span>{longLabel(today)}</span>
+          <button className="icon-btn" aria-label="메뉴" onClick={() => setMenu(true)}><IconMenu /></button>
+        </div>
+        <h1 className="title" style={{ position: 'absolute', left: 20, bottom: 34, fontSize: 28 }}>
+          {total ? <>확인할 게<br />{total}개 있어요</> : <>지금은<br />한가해요</>}
+        </h1>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8 }}>
-        <div className="card" style={{ padding: '10px 12px' }}>
-          <div className="muted" style={{ fontSize: 11 }}>확인할 것</div>
-          <div className="hand" style={{ fontSize: 30, color: pending.length + couponReqs.length ? 'var(--stamp)' : 'var(--ink)' }}>{pending.length + couponReqs.length}</div>
-        </div>
-        <div className="card" style={{ padding: '10px 12px' }}>
-          <div className="muted" style={{ fontSize: 11 }}>이번 주 운동</div>
-          <div className="hand" style={{ fontSize: 30 }}>{weekDone}/{WEEKLY_GOAL}</div>
-        </div>
-        <button className="card" onClick={() => onGo?.('points')} style={{ padding: '10px 12px', border: 0, textAlign: 'left' }}>
-          <div className="muted" style={{ fontSize: 11 }}>운동러 포인트</div>
-          <div className="hand" style={{ fontSize: 30 }}>{balance}</div>
-        </button>
-      </div>
+      <div className="screen under" style={{ paddingTop: 16, paddingBottom: 20 }}>
+        {pending.map((r) => <RequestCard key={r.id} req={r} />)}
 
-      <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-        <span className="chip solid" style={{ background: attendedToday ? '#e6f0d3' : '#fff', boxShadow: attendedToday ? 'none' : undefined }}>
-          {attendedToday ? '✅ 운동러 오늘 출석' : '⏳ 운동러 아직 출석 전'}
-        </span>
-        <span className="chip">연속 출석 {streak.count}일</span>
-        {playedToday && <span className="chip">🎮 오늘 게임 {playedToday.points ? `+${playedToday.points}P` : playedToday.label}</span>}
-        {game.extra && <span className="chip" style={{ background: 'var(--note)' }}>🎁 한 번 더 줬어요 · 아직 안 함</span>}
-        {playedToday && !game.canPlay && (
-          <button className="chip" onClick={giveAgain} disabled={resetting} style={{ border: 0, cursor: 'pointer', background: 'var(--butter)', fontWeight: 700 }}>
-            {resetting ? '…' : '🎮 한 번 더 주기'}
-          </button>
+        {couponReqs.length > 0 && <h2 className="h2">쿠폰 쓰고 싶대요</h2>}
+        {couponReqs.map((c) => (
+          <Ticket
+            key={c.id}
+            coupon={c}
+            action={
+              <span>
+                <button
+                  className="icon-btn"
+                  aria-label="쿠폰 삭제"
+                  title="쿠폰 삭제"
+                  onClick={() => {
+                    if (!window.confirm('이 쿠폰을 아예 지울까요? 운동러 쿠폰함에서도 사라지고 되돌릴 수 없어요.')) return
+                    deleteCoupon(c.id).catch(() => undefined)
+                  }}
+                  style={{ width: 36, color: 'var(--muted)' }}
+                >
+                  <IconTrash size={18} />
+                </button>
+                <button className="btn sm ghost" style={{ padding: '0 10px' }} onClick={() => resolveCoupon(c.id, false).catch(() => undefined)}>다음에</button>
+                <button className="btn sm" onClick={() => resolveCoupon(c.id, true).catch(() => undefined)}>좋아</button>
+              </span>
+            }
+          />
+        ))}
+
+        <div className="halves" style={{ borderTop: total ? undefined : 0 }}>
+          <div><b>이번 주 운동 {weekDone}/{WEEKLY_GOAL}</b><span>{weekDone >= WEEKLY_GOAL ? '보너스 받았어요' : `${WEEKLY_GOAL - weekDone}번 더 하면 보너스`}</span></div>
+          <div><b>출석 {streak.count}일째</b><span>{attendedToday ? '오늘 들어왔어요' : '오늘 아직 안 왔어요'}</span></div>
+        </div>
+
+        <div className="list" style={{ borderTop: 0, marginTop: -16 }}>
+          <button onClick={() => onGo?.('points')}><b>포인트 주기</b><span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>지금 {balance}P<IconNext size={18} /></span></button>
+          <button onClick={() => setGifting(true)}><b>쿠폰 선물하기</b><IconNext size={18} /></button>
+          {playedToday && !game.canPlay ? (
+            <button onClick={giveAgain} disabled={resetting}><b>게임 한 번 더 주기</b><span>{gameText}</span></button>
+          ) : (
+            <div><b>오늘의 게임</b><span>{game.extra ? '한 번 더 줬어요. 아직 안 했어요' : gameText}</span></div>
+          )}
+        </div>
+
+        {upcoming.length > 0 && (
+          <div>
+            <h2 className="h2" style={{ marginBottom: 8 }}>다가오는 약속</h2>
+            <div className="list">
+              {upcoming.map((c) => (
+                <div key={c.id}>
+                  <div>
+                    <b>{rewardOf(c)?.name ?? '쿠폰'}</b>
+                    <div className="muted small" style={{ marginTop: 3 }}>{shortLabel(c.wantDate!)}{c.status === 'requested' ? ', 아직 수락 전' : ''}</div>
+                  </div>
+                  <b style={{ color: 'var(--stamp)', whiteSpace: 'nowrap' }}>{dday(c.wantDate!)}</b>
+                </div>
+              ))}
+            </div>
+          </div>
         )}
-      </div>
-
-      {upcoming.length > 0 && (
-        <div className="card" style={{ padding: '12px 16px' }}>
-          <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 4 }}>다가오는 약속</div>
-          {upcoming.map((c) => {
-            const r = rewardOf(c)
-            return (
-              <div key={c.id} className="row" style={{ padding: '8px 0', borderBottom: '1.5px dashed var(--line)', gap: 10 }}>
-                <span className="chip solid" style={{ background: r ? GRADE_COLOR[r.grade] : '#fff' }}>{shortLabel(c.wantDate!).split(' ')[0]}</span>
-                <span style={{ flex: 1, fontSize: 14 }}>{r?.name ?? '쿠폰'}{c.status === 'requested' ? ' (수락 전)' : ''}</span>
-                <span className="hand" style={{ fontSize: 18, color: 'var(--stamp)' }}>{dday(c.wantDate!)}</span>
-              </div>
-            )
-          })}
-        </div>
-      )}
-
-      <div className="row">
-        <button className="btn ghost" style={{ flex: 1, minHeight: 46, fontSize: 14 }} onClick={() => onGo?.('points')}>🎁 보너스 주기</button>
-        <button className="btn ghost" style={{ flex: 1, minHeight: 46, fontSize: 14 }} onClick={() => setGifting(true)}>🎟️ 쿠폰 선물</button>
-      </div>
-
-      <div className="row" style={{ gap: 10, marginTop: 4 }}>
-        <h1 className="title" style={{ fontSize: 32 }}>확인해 주세요</h1>
-        {pending.length > 0 && (
-          <span style={{ width: 28, height: 28, borderRadius: '50%', background: 'var(--stamp)', color: '#fff', fontWeight: 700, fontSize: 14, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            {pending.length}
-          </span>
-        )}
+        <InstallBanner />
+        <PushCard who="admin" />
       </div>
       {gifting && <GiftSheet onClose={() => setGifting(false)} />}
-
-      {pending.length === 0 && couponReqs.length === 0 && <div className="card empty">지금은 확인할 게 없어요</div>}
-      {pending.map((r) => (
-        <RequestCard key={r.id} req={r} />
-      ))}
-
-      {couponReqs.length > 0 && <h2 className="hand" style={{ fontSize: 26, margin: '8px 0 0' }}>쿠폰 사용 요청</h2>}
-      {couponReqs.map((c) => (
-        <Ticket
-          key={c.id}
-          coupon={c}
-          action={
-            <span className="row" style={{ gap: 4 }}>
-              <button
-                aria-label="쿠폰 삭제"
-                title="쿠폰 삭제"
-                onClick={() => {
-                  if (!window.confirm('이 쿠폰을 아예 지울까요? 운동러 쿠폰함에서도 사라지고 되돌릴 수 없어요.')) return
-                  deleteCoupon(c.id).catch(() => undefined)
-                }}
-                style={{ background: 'none', border: 0, padding: 6, color: 'var(--muted)' }}
-              >
-                <IconTrash size={18} />
-              </button>
-              <button className="btn sm ghost" onClick={() => resolveCoupon(c.id, false).catch(() => undefined)}>다음에</button>
-              <button className="btn sm" onClick={() => resolveCoupon(c.id, true).catch(() => undefined)}>수락</button>
-            </span>
-          }
-        />
-      ))}
+      {menu && <SettingsSheet onClose={() => setMenu(false)} />}
     </main>
   )
 }
@@ -552,45 +536,26 @@ function RequestCard({ req }: { req: WorkoutRequest }) {
   const pts = extra ? EXTRA_POINTS : POINTS_PER_WORKOUT
 
   return (
-    <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <span className="tape" style={{ top: -11, left: 24, transform: 'rotate(-5deg)' }} />
-      <div className="row">
-        <span style={{ width: 40, height: 40, borderRadius: '50%', overflow: 'hidden', flex: 'none' }}><Pig size={48} /></span>
-        <div style={{ flex: 1 }}>
-          <div style={{ fontSize: 14, fontWeight: 700 }}>{extra ? '➕ 쉬는 날 추가 운동을 했대요' : '운동러가 완료를 요청했어요'}</div>
-          <div className="muted" style={{ fontSize: 12 }}>{shortLabel(req.date)} · {timeLabel(req.createdAt)}</div>
-        </div>
-        <button aria-label="요청 삭제" title="요청 삭제" disabled={busy} onClick={remove} style={{ background: 'none', border: 0, padding: 8, color: 'var(--muted)' }}>
-          <IconTrash />
-        </button>
-      </div>
-      <div style={{ background: '#fff', padding: '8px 8px 0', boxShadow: '0 0 0 1.5px #efe4d2', transform: 'rotate(-1deg)' }}>
-        {/* 사진이 없으면 빈 상자 대신 아래 칩 하나로 알려줘요 */}
-        {req.photo && <img src={req.photo} alt="인증 사진" style={{ display: 'block', width: '100%', maxHeight: 260, objectFit: 'cover' }} />}
-        {/* 운동 이름 한 줄 + 작은 칩 (손글씨가 두 줄로 늘어지지 않게) */}
-        <div style={{ padding: '8px 2px 10px', display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <div className="hand" style={{ fontSize: 20, lineHeight: 1.2 }}>
-            {extra ? '추가 운동' : plan ? KIND_LABEL[plan.kind] : ''}
-            {!extra && isStrength ? ` ${repsOf(plan)}회 × 3세트` : ''}
-          </div>
-          <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-            {extra && <span className="chip">운동 없는 날 · +{EXTRA_POINTS}P</span>}
-            {!extra && isStrength && <span className="chip">세트 {done}/{moveCount * 3}</span>}
-            {plan?.origin && <span className="chip">🔁 {shortLabel(plan.origin)}에서 옮김</span>}
-            {!req.photo && <span className="chip">📷 사진 없음</span>}
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 14, paddingBottom: 18, borderBottom: '1px solid var(--line)' }}>
+      {req.photo && <img src={req.photo} alt="인증 사진" style={{ display: 'block', width: '100%', maxHeight: 280, objectFit: 'cover', borderRadius: 16 }} />}
+      <div className="between" style={{ alignItems: 'flex-start' }}>
+        <div>
+          <h2 className="h2" style={{ fontSize: 20 }}>{extra ? '쉬는 날인데 운동했대요' : plan ? workoutTitle(plan) : '운동했대요'}</h2>
+          <div className="muted small" style={{ marginTop: 4, lineHeight: 1.5 }}>
+{[isStrength && !extra && (done >= moveCount * 3 ? `${done}세트 다 했어요` : `${moveCount * 3}세트 중 ${done}세트`), !req.photo && '사진 없음', plan?.origin && `${shortLabel(plan.origin)}에서 옮김`].filter(Boolean).join(' · ')}
+            <div>{shortLabel(req.date)} {timeLabel(req.createdAt)}</div>
           </div>
         </div>
+        <button className="icon-btn" aria-label="요청 삭제" title="요청 삭제" disabled={busy} onClick={remove} style={{ color: 'var(--muted)', margin: '-8px -10px 0 0' }}><IconTrash /></button>
       </div>
-      {req.memo && (
-        <div className="hand" style={{ background: 'var(--paper-2)', borderRadius: '14px 14px 14px 4px', padding: '10px 14px', fontSize: 19 }}>{req.memo}</div>
-      )}
+      {req.memo && <div style={{ background: 'var(--paper-2)', borderRadius: 14, padding: '12px 14px', fontSize: 16, lineHeight: 1.55 }}>{req.memo}</div>}
       <label className="field">
-        한마디 (선택)
+        한마디 (홈에서 신님 말풍선으로 보여요)
         <input value={comment} onChange={(e) => setComment(e.target.value)} placeholder="오늘도 최고! 팔뚝 멋있다" />
       </label>
       <div className="row">
-        <button className="btn ghost" style={{ flex: 1, fontSize: 15 }} disabled={busy} onClick={() => decide(false)}>다시 해볼까요</button>
-        <button className="btn" style={{ flex: 1.4, fontSize: 15 }} disabled={busy} onClick={() => decide(true)}>승인하고 +{pts}P</button>
+        <button className="btn ghost" style={{ flex: 1 }} disabled={busy} onClick={() => decide(false)}>다시</button>
+        <button className="btn" style={{ flex: 2 }} disabled={busy} onClick={() => decide(true)}>승인하고 {pts}P</button>
       </div>
     </div>
   )
@@ -620,76 +585,68 @@ export function AdminPoints() {
   }
 
   const seg = (on: boolean) => ({
-    flex: 1,
-    minHeight: 40,
+    minHeight: 50,
     border: 0,
-    borderRadius: 10,
-    fontWeight: 700,
-    fontSize: 14,
-    background: on ? 'var(--brown)' : 'transparent',
-    color: on ? '#fff8ec' : 'var(--brown)',
+    fontWeight: 800,
+    fontSize: 16,
+    background: on ? 'var(--green)' : 'transparent',
+    color: on ? '#fff' : 'var(--green-2)',
   })
 
   return (
-    <main className="screen">
-      <h1 className="title">포인트</h1>
-      <div className="card between">
-        <span className="muted">운동러 잔액</span>
-        <span className="hand" style={{ fontSize: 34 }}>{balance}P</span>
+    <main style={{ paddingBottom: 'calc(84px + var(--safe-b))' }}>
+      <div className="scene" style={{ background: 'var(--sky)', color: 'var(--ink)', height: 'calc(178px + var(--safe-t))', padding: 'calc(24px + var(--safe-t)) 20px 0' }}>
+        <h1 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>운동러가 가진 포인트</h1>
+        <div className="hand" style={{ fontSize: 74, lineHeight: 1.2, marginTop: 8 }}>{balance}</div>
+        <svg viewBox="0 0 120 100" width="150" height="125" aria-hidden="true" style={{ position: 'absolute', right: 10, bottom: 0, display: 'block' }}><PigBody y={4} /></svg>
       </div>
 
-      <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-        <div className="hand" style={{ fontSize: 22 }}>포인트 주기 · 빼기</div>
-        <div className="row" role="radiogroup" aria-label="지급 또는 차감" style={{ gap: 4, padding: 4, borderRadius: 14, boxShadow: 'inset 0 0 0 2px var(--brown)' }}>
-          <button role="radio" aria-checked={give} style={seg(give)} onClick={() => setGive(true)}>+ 주기</button>
-          <button role="radio" aria-checked={!give} style={seg(!give)} onClick={() => setGive(false)}>− 빼기</button>
+      <div className="screen under" style={{ paddingBottom: 20 }}>
+        <div role="radiogroup" aria-label="주기 또는 빼기" style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', borderRadius: 16, overflow: 'hidden', background: 'var(--mint)' }}>
+          <button role="radio" aria-checked={give} style={seg(give)} onClick={() => setGive(true)}>주기</button>
+          <button role="radio" aria-checked={!give} style={seg(!give)} onClick={() => setGive(false)}>빼기</button>
         </div>
-        <label className="field">
-          얼마나
-          <span className="row" style={{ gap: 8 }}>
-            <input
-              inputMode="numeric"
-              pattern="[0-9]*"
-              value={text}
-              onChange={(e) => setText(e.target.value.replace(/[^0-9]/g, '').slice(0, 4))}
-              onFocus={(e) => e.target.select()}
-              aria-label="포인트"
-              style={{ flex: 1, minWidth: 0, fontSize: 22, fontWeight: 700, textAlign: 'right' }}
-            />
-            <span className="hand" style={{ fontSize: 26, color: 'var(--ink)' }}>P</span>
-          </span>
+        <label style={{ display: 'flex', alignItems: 'baseline', gap: 8, borderBottom: '2px solid var(--ink)' }}>
+          <input
+            inputMode="numeric"
+            pattern="[0-9]*"
+            value={text}
+            onChange={(e) => setText(e.target.value.replace(/[^0-9]/g, '').slice(0, 4))}
+            onFocus={(e) => e.target.select()}
+            aria-label="포인트"
+            style={{ flex: 1, minWidth: 0, height: 64, border: 0, padding: 0, background: 'none', fontSize: 46, fontWeight: 900 }}
+          />
+          <span style={{ fontSize: 26, fontWeight: 900 }}>P</span>
         </label>
         {/* 자주 쓰는 숫자는 눌러서 바로 */}
         <div className="row" style={{ gap: 6 }}>
           {[1, 5, 10, 30, 50].map((v) => (
-            <button key={v} className="chip" onClick={() => setText(String(v))} style={{ flex: 1, justifyContent: 'center', border: 0, cursor: 'pointer', background: n === v ? 'var(--butter)' : '#fff' }}>
-              {v}
-            </button>
+            <button key={v} className="chip" onClick={() => setText(String(v))} style={{ flex: 1, justifyContent: 'center', border: 0, minHeight: 44, fontSize: 16, background: n === v ? 'var(--mint)' : 'var(--paper-2)', fontWeight: n === v ? 800 : 500 }}>{v}</button>
           ))}
         </div>
         <label className="field">
           이유
-          <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder={give ? '예: 비 오는데 밖에서 뛰기 성공' : '예: 약속 안 지킴'} />
+          <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder={give ? '예: 비 오는데 밖에서 뜀' : '예: 약속 안 지킴'} />
         </label>
-        <button className="btn" style={give ? undefined : { background: 'var(--stamp)' }} disabled={busy || n === 0 || !reason.trim()} onClick={send}>
+        <button className={give ? 'btn' : 'btn dark'} disabled={busy || n === 0 || !reason.trim()} onClick={send}>
           {n === 0 ? '포인트를 입력해 주세요' : give ? `${n}P 주기` : `${n}P 빼기`}
         </button>
-      </div>
 
-      <h2 className="hand" style={{ fontSize: 24, margin: '6px 0 0' }}>내역</h2>
-      <div className="card" style={{ padding: '4px 16px' }}>
-        {ledger.length === 0 && <div className="empty">아직 내역이 없어요</div>}
-        {[...ledger].reverse().map((e) => (
-          <div key={e.id} className="between" style={{ padding: '10px 0', borderBottom: '1.5px dashed var(--line)' }}>
-            <div>
-              <div style={{ fontSize: 14 }}>{e.reason}</div>
-              <div className="muted" style={{ fontSize: 11 }}>{shortLabel(toKey(new Date(e.at)))} {timeLabel(e.at)}</div>
-            </div>
-            <span className="hand" style={{ fontSize: 20, color: e.amount >= 0 ? 'var(--ink)' : 'var(--stamp)' }}>
-              {e.amount > 0 ? '+' : ''}{e.amount}P
-            </span>
+        <div style={{ marginTop: 12 }}>
+          <h2 className="h2" style={{ marginBottom: 8 }}>내역</h2>
+          <div className="list">
+            {ledger.length === 0 && <div className="muted">아직 내역이 없어요</div>}
+            {[...ledger].reverse().map((e) => (
+              <div key={e.id}>
+                <div>
+                  <b style={{ fontWeight: 700 }}>{e.reason}</b>
+                  <div className="muted small" style={{ marginTop: 3 }}>{shortLabel(toKey(new Date(e.at)))} {timeLabel(e.at)}</div>
+                </div>
+                <b style={{ fontSize: 18, whiteSpace: 'nowrap', color: e.amount >= 0 ? 'var(--ink)' : 'var(--stamp)' }}>{e.amount > 0 ? '+' : ''}{e.amount}</b>
+              </div>
+            ))}
           </div>
-        ))}
+        </div>
       </div>
     </main>
   )

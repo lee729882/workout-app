@@ -4,6 +4,7 @@ import { toPng } from 'html-to-image'
 import { GRADE_COLOR } from '../data/rewards'
 import { fromKey, toKey } from '../lib/date'
 import { useStore } from '../lib/store'
+import { PigArt } from './Characters'
 
 /** 'YYYY-MM' 달의 날짜 목록 */
 const monthDays = (month: string) => {
@@ -33,13 +34,9 @@ export default function RecapCard({ month }: { month: string }) {
   const m = Number(month.slice(5))
   return (
     <>
-      <button className="card row" onClick={() => setOpen(true)} style={{ border: 0, gap: 12, textAlign: 'left', background: '#e9d6b4', boxShadow: 'inset 0 0 0 2px #d8c09a' }}>
-        <span aria-hidden="true" style={{ fontSize: 26 }}>📒</span>
-        <span style={{ flex: 1 }}>
-          <span style={{ display: 'block', fontWeight: 700, fontSize: 14 }}>{m}월 결산이 나왔어요</span>
-          <span className="muted" style={{ fontSize: 12 }}>한 달 동안 얼마나 했는지 볼까요?</span>
-        </span>
-        <span className="btn sm">보기</span>
+      <button className="between" onClick={() => setOpen(true)} style={{ border: 0, borderRadius: 14, padding: '14px', background: 'var(--note)', textAlign: 'left' }}>
+        <b style={{ fontWeight: 800 }}>{m}월 결산이 나왔어요</b>
+        <span style={{ fontWeight: 700 }}>보기</span>
       </button>
       {open && <RecapSheet month={month} onClose={() => setOpen(false)} />}
     </>
@@ -58,7 +55,7 @@ export function RecapSheet({ month, onClose }: { month: string; onClose: () => v
     if (!ref.current) return
     setSaving(true)
     try {
-      const url = await toPng(ref.current, { pixelRatio: 2, backgroundColor: '#e9d6b4' })
+      const url = await toPng(ref.current, { pixelRatio: 2, backgroundColor: '#2E5A52' })
       const name = `오운완-${month}-결산.png`
       const blob = await (await fetch(url)).blob()
       const file = new File([blob], name, { type: 'image/png' })
@@ -80,13 +77,11 @@ export function RecapSheet({ month, onClose }: { month: string; onClose: () => v
 
   return (
     <div className="sheet-bg" onClick={onClose}>
-      <div className="sheet" role="dialog" aria-modal="true" aria-label={`${m}월 결산`} onClick={(e) => e.stopPropagation()} style={{ background: '#e9d6b4' }}>
+      <div className="sheet" role="dialog" aria-modal="true" aria-label={`${m}월 결산`} onClick={(e) => e.stopPropagation()} style={{ background: 'var(--green)' }}>
         <div ref={ref} style={{ padding: '18px 6px 10px' }}>
-          <div className="card" style={{ padding: '22px 18px', display: 'flex', flexDirection: 'column', gap: 12, transform: 'rotate(-1deg)' }}>
-            <span className="tape" style={{ top: -11, left: 26, transform: 'rotate(-8deg)' }} />
-            <span className="tape" style={{ top: -11, right: 26, transform: 'rotate(7deg)', background: 'rgba(239,177,181,.8)' }} />
+          <div className="card" style={{ padding: '22px 18px', display: 'flex', flexDirection: 'column', gap: 14, overflow: 'hidden' }}>
             <div className="muted small">{fromKey(`${month}-01`).getFullYear()}년 {m}월 결산</div>
-            <div className="hand" style={{ fontSize: 34, lineHeight: 1.1 }}>{headline}</div>
+            <div className="between"><div className="title" style={{ fontSize: 28 }}>{headline}</div><PigArt size={92} pose={rate >= 0.6 ? 'cheer' : 'stand'} /></div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
               <Stat label="완료 도장" value={<><span style={{ color: 'var(--stamp)' }}>{r.stamped}</span> <span className="muted" style={{ fontSize: 16 }}>/ {r.planned}</span></>} />
               <Stat label="추가 운동" value={`${r.extras}번`} />
@@ -97,7 +92,7 @@ export function RecapSheet({ month, onClose }: { month: string; onClose: () => v
             {r.won.length ? (
               <div className="row" style={{ flexWrap: 'wrap', gap: 6 }}>
                 {r.won.map((w, i) => (
-                  <span key={i} className="chip" style={{ background: w!.grade === 'legend' ? GRADE_COLOR.legend : '#fff', boxShadow: w!.grade === 'legend' ? 'none' : undefined }}>{w!.name}</span>
+                  <span key={i} className="chip" style={{ background: GRADE_COLOR[w!.grade], color: '#fff' }}>{w!.name}</span>
                 ))}
               </div>
             ) : (
@@ -105,7 +100,7 @@ export function RecapSheet({ month, onClose }: { month: string; onClose: () => v
             )}
           </div>
         </div>
-        <button className="btn" disabled={saving} onClick={save}>{saving ? '만드는 중…' : '📷 이미지로 저장'}</button>
+        <button className="btn" disabled={saving} onClick={save}>{saving ? '만드는 중' : '이미지로 저장'}</button>
         <button className="btn ghost" style={{ minHeight: 44 }} onClick={onClose}>닫기</button>
       </div>
     </div>
@@ -114,9 +109,9 @@ export function RecapSheet({ month, onClose }: { month: string; onClose: () => v
 
 function Stat({ label, value }: { label: string; value: ReactNode }) {
   return (
-    <div style={{ background: 'var(--paper)', borderRadius: 10, padding: 10 }}>
-      <div className="muted" style={{ fontSize: 11 }}>{label}</div>
-      <div className="hand" style={{ fontSize: 30 }}>{value}</div>
+    <div style={{ background: 'var(--paper-2)', borderRadius: 14, padding: '10px 12px' }}>
+      <div className="muted" style={{ fontSize: 14 }}>{label}</div>
+      <div className="hand" style={{ fontSize: 28 }}>{value}</div>
     </div>
   )
 }

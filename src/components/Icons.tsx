@@ -8,7 +8,7 @@ const base = ({ size = 22, ...rest }: P) => ({
   viewBox: '0 0 24 24',
   fill: 'none',
   stroke: 'currentColor',
-  strokeWidth: 1.8,
+  strokeWidth: 2,
   strokeLinecap: 'round' as const,
   strokeLinejoin: 'round' as const,
   'aria-hidden': true,
@@ -50,4 +50,16 @@ export const IconSliders = (p: P) => (
 )
 export const IconClose = (p: P) => (
   <svg {...base(p)}><path d="M6 6l12 12M18 6L6 18" /></svg>
+)
+export const IconBack = (p: P) => (
+  <svg {...base(p)}><path d="M15 5l-7 7 7 7" /></svg>
+)
+export const IconNext = (p: P) => (
+  <svg {...base(p)}><path d="M9 5l7 7-7 7" /></svg>
+)
+export const IconMenu = (p: P) => (
+  <svg {...base(p)}><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+)
+export const IconCoin = (p: P) => (
+  <svg {...base(p)}><circle cx="12" cy="12" r="8.5" /><path d="M10 16V8h3a2.5 2.5 0 0 1 0 5h-3" /></svg>
 )

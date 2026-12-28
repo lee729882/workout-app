@@ -12,10 +12,10 @@ export interface Prize {
 }
 
 export const GAME_META: Record<GameId, { emoji: string; title: string; desc: string }> = {
-  scratch: { emoji: '🎟️', title: '스크래치', desc: '긁어서 1~20P' },
-  wheel: { emoji: '🎡', title: '돌림판', desc: '돌려서 1~10P' },
+  scratch: { emoji: '🎟️', title: '복권 긁기', desc: '1~20P' },
+  wheel: { emoji: '🎡', title: '돌림판', desc: '최대 10P' },
   card: { emoji: '🃏', title: '카드 뽑기', desc: '3장 중 하나' },
-  ox: { emoji: '💪', title: '자세 OX', desc: '맞히면 +3P' },
+  ox: { emoji: '💪', title: '자세 OX', desc: '맞히면 3P' },
 }
 
 export const GAME_ORDER: GameId[] = ['scratch', 'wheel', 'card', 'ox']
@@ -62,8 +62,8 @@ export type DailyKey = keyof typeof DEFAULT_DAILY
 export const DAILY_LABEL: Record<DailyKey, string> = {
   attend_points: '출석 포인트',
   both_attend_bonus: '둘 다 출석하면 보너스',
-  streak_goal: '무료 박스까지 연속 출석 (일)',
-  box_discount: '박스 할인권 금액 (P)',
+  streak_goal: '무료 상자까지 연속 출석 (일)',
+  box_discount: '상자 할인권 금액 (P)',
 }
 
 export interface Quiz {

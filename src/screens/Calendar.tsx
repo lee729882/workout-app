@@ -43,7 +43,9 @@ export default function Calendar() {
   const selPlan = sel ? planOn(sel) : undefined
 
   return (
-    <main className="screen" style={{ paddingLeft: 14, paddingRight: 14, gap: 12 }}>
+    <>
+    {/* 캘린더 화면만 예전 다이어리 모습(.diary)을 유지해요. 날짜를 누르면 뜨는 창은 새 모습 */}
+    <main className="screen diary" style={{ padding: 'calc(28px + var(--safe-t)) 14px calc(110px + var(--safe-b))', gap: 12 }}>
       <div className="between" style={{ alignItems: 'flex-end', padding: '0 6px' }}>
         <div>
           <div className="muted small">{y}</div>
@@ -101,23 +103,24 @@ export default function Calendar() {
         <span>🔁 옮긴 운동 · ⏳ 확인 중 · 상체+ = 상체+걷기</span>
         <span>날짜를 누르면 자세히</span>
       </div>
+    </main>
 
       {selPlan && (
         <div className="sheet-bg" onClick={() => setSel(null)}>
           <div className="sheet" role="dialog" aria-modal="true" aria-label={longLabel(selPlan.date)} onClick={(e) => e.stopPropagation()}>
             <div className="between">
-              <h2 className="hand" style={{ fontSize: 28, margin: 0 }}>{longLabel(selPlan.date)}</h2>
+              <h2 className="title">{longLabel(selPlan.date)}</h2>
               <button className="btn sm ghost" onClick={() => setSel(null)}>닫기</button>
             </div>
             <DayHeaderChips plan={selPlan} />
             <DayCard plan={selPlan} />
-            {selPlan.note && <div className="note">📌 {selPlan.note}</div>}
+            {selPlan.note && <div className="note">{selPlan.note}</div>}
             <RequestBar plan={selPlan} today={today} />
           </div>
         </div>
       )}
       {recap && <RecapSheet month={`${y}-${String(m).padStart(2, '0')}`} onClose={() => setRecap(false)} />}
-    </main>
+    </>
   )
 }
 
