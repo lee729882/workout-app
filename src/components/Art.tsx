@@ -5,8 +5,21 @@ import { useStore } from '../lib/store'
 
 export type Pose = 'wave' | 'sleep' | 'cheer' | 'tired'
 
+/** 그림 비율. 그림이 늦게 떠도 화면이 밀리지 않게 자리를 미리 비워 둬요 (이름 앞부분으로 찾고, 없으면 정사각형) */
+const RATIO: [RegExp, string][] = [
+  [/^(pig|grown|album|walk)-/, '684 / 750'],
+  [/^god-cloud$/, '593 / 650'],
+  [/^clouds$/, '1014 / 848'],
+  [/^awning$/, '1014 / 239'],
+  [/^window-/, '468 / 564'],
+  [/^shelf$/, '372 / 234'],
+  [/^capsule$/, '288 / 366'],
+  [/^rug$/, '822 / 260'],
+]
+const ratioOf = (name: string) => `auto ${RATIO.find(([re]) => re.test(name))?.[1] ?? '1 / 1'}`
+
 export function Art({ name, alt = '', w, className, style }: { name: string; alt?: string; w?: number | string; className?: string; style?: CSSProperties }) {
-  return <img src={`/art/${name}.webp`} alt={alt} draggable={false} className={className} style={{ display: 'block', width: w, height: 'auto', flex: 'none', ...style }} />
+  return <img src={`/art/${name}.webp`} alt={alt} draggable={false} className={className} style={{ display: 'block', width: w, height: 'auto', aspectRatio: ratioOf(name), flex: 'none', ...style }} />
 }
 
 const file = (p: PigState, pose: Pose) => `pig-${p.stage}-${p.build}-${pose}`
